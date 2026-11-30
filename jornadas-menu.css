@@ -1,0 +1,24 @@
+/* Frota360 V8.9.1.13 — Jornada 360° no menu */
+.f360j-head{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:16px}
+.f360j-head h2{margin:0;color:#0b1d3d;font-size:28px}.f360j-head p{color:#64748b;margin:5px 0 0}
+.f360j-head .btn{width:auto;white-space:nowrap;background:#087df2;color:#fff}
+.f360j-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:15px 0}
+.f360j-stats>div{padding:16px;border:1px solid #dce6f0;border-radius:12px;background:#fff;box-shadow:0 4px 16px rgba(15,45,80,.05)}
+.f360j-stats small{color:#64748b;font-size:11px;font-weight:800}.f360j-stats b{display:block;margin-top:5px;font-size:26px;color:#0b1d3d}
+.f360j-filters{display:grid;grid-template-columns:1fr 1fr 1.6fr auto;gap:12px;align-items:end;margin:18px 0}
+.f360j-filters label{font-size:12px;color:#52657d;font-weight:700}.f360j-filters input,.f360j-filters select{display:block;width:100%;margin:5px 0 0;padding:11px 12px;border:1px solid #d2deea;border-radius:9px;background:#fff;box-sizing:border-box;min-height:43px}
+.f360j-filters button{min-height:43px;white-space:nowrap}
+.f360j-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.f360j-card{background:#fff;border:1px solid #dce6f0;border-radius:14px;padding:18px;box-shadow:0 5px 18px rgba(15,45,80,.05);min-width:0}
+.f360j-card-top{display:flex;justify-content:space-between;align-items:start;gap:10px;border-bottom:1px solid #edf2f7;padding-bottom:12px}
+.f360j-card-top strong{color:#0b1d3d;font-size:17px;overflow-wrap:anywhere}.f360j-card-top small{display:block;color:#64748b;margin-top:5px}
+.f360j-pill{font-size:11px;font-weight:800;white-space:nowrap;padding:7px 10px;border-radius:30px}
+.f360j-running{background:#fff3d9;color:#9a5700}.f360j-finished{background:#e6f8ee;color:#057a41}
+.f360j-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;padding:15px 0}
+.f360j-fields>div{min-width:0}.f360j-fields span{display:block;color:#64748b;font-size:11px;margin-bottom:4px}.f360j-fields b{color:#0b1d3d;font-size:13px;overflow-wrap:anywhere}
+.f360j-actions{display:flex;gap:9px;justify-content:flex-end;border-top:1px solid #edf2f7;padding-top:13px}
+.f360j-actions .btn{width:auto;background:#087df2;color:#fff}
+.f360j-hint{font-size:12px;color:#64748b;margin-top:16px}.f360j-error{color:#b42318!important}
+#journeys .empty{grid-column:1/-1}
+@media(max-width:1000px){.f360j-list{grid-template-columns:1fr}.f360j-filters{grid-template-columns:1fr 1fr}}
+@media(max-width:650px){.f360j-head{align-items:stretch;flex-direction:column}.f360j-head .btn{width:100%}.f360j-stats{grid-template-columns:1fr 1fr}.f360j-stats>div:last-child{grid-column:1/-1}.f360j-filters{grid-template-columns:1fr}.f360j-card{padding:14px}.f360j-card-top{flex-wrap:wrap}.f360j-fields{grid-template-columns:1fr 1fr}}

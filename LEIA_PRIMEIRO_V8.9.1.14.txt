@@ -1,0 +1,24 @@
+FROTA360 V8.9.1.14 — AVARIAS OBRIGATORIAS NA VISTORIA
+
+BASE: V8.9.1.13 — Jornadas 360° no menu, perfil Operador e Auditoria Historica.
+
+ALTERACAO:
+- Vistorias > Nova vistoria: pergunta obrigatoria "O veiculo apresenta avarias?" com Sim e Nao.
+- Sem selecao, o salvamento e bloqueado com aviso e foco no campo.
+- Sim: libera descricao e fotos de avarias (ambas opcionais como antes).
+- Nao: oculta e limpa descricao/fotos de avarias, evitando anexos incoerentes.
+- O valor e gravado no campo JSONB checklist.avarias_presente (booleano true/false).
+- Detalhes, listagem e PDF exibem Sim/Nao; registros anteriores sem resposta explicita exibem "Nao informado" (ou "Sim (registro anterior)" quando possuem descricao de avaria).
+- Nenhuma migracao de banco necessaria; nao altera cadastros ou vistorias antigas.
+- Preserva menus, permissoes e auditoria historica da V8.9.1.13.
+
+PUBLICACAO:
+1. Mantenha o backup externo validado do Supabase e a copia da versao anterior do site.
+2. Extraia o ZIP e publique a pasta com index.html na raiz no Netlify.
+3. Teste com um operador real: sem selecao, Sim, Nao e PDF.
+4. Confirme que as politicas RLS do Supabase permitem ao Operador criar vistorias.
+
+SEGURANCA E LIMITES:
+- A obrigatoriedade e validada na interface do aplicativo; nao foi criada restricao SQL no banco para nao quebrar vistorias antigas ou integracoes externas.
+- O pacote nao foi publicado nem testado contra o Supabase de producao.
+- A pasta inclui SQL de auditoria historica apenas como referencia; NAO reexecute.

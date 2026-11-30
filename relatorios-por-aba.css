@@ -1,0 +1,12 @@
+/* Frota360 v8.9.1.9 — filtros de data/hora e exportação PDF por aba */
+.f360r-toolbar{display:flex;flex-wrap:wrap;align-items:end;gap:10px 14px;background:#fff;border:1px solid #dbe3ed;border-radius:16px;padding:14px 16px;margin:14px 0 22px;box-shadow:0 4px 18px rgba(15,23,42,.035)}
+.f360r-heading{flex:1 1 180px;min-width:160px}.f360r-heading strong{display:block;color:#13253d;font-size:14px}.f360r-heading small{display:block;color:#64748b;font-size:11px;margin-top:4px;line-height:1.4}
+.f360r-toolbar label{font-size:12px;font-weight:700;color:#334155;display:flex;flex-direction:column;gap:4px;min-width:165px}
+.f360r-toolbar input[type="datetime-local"]{width:100%;min-width:0;box-sizing:border-box;padding:8px 9px;margin:0;border:1px solid #cbd5e1;border-radius:9px;font-size:12px;background:#fff;color:#1e293b}
+.f360r-toolbar .f360r-check{display:flex;flex-direction:row;align-items:center;gap:6px;min-width:auto;font-weight:500;white-space:nowrap}
+.f360r-toolbar .f360r-check input{width:auto;margin:0;accent-color:#0f766e}
+.f360r-actions{display:flex;gap:7px;align-items:center}.f360r-actions button,.f360r-admin-btn{border-radius:9px;padding:10px 12px;font-size:12px;font-weight:750;cursor:pointer;border:1px solid #cbd5e1;background:#fff;color:#1e293b;white-space:nowrap}
+.f360r-actions .f360r-primary,.f360r-admin-btn{background:#0f2742;color:#fff;border-color:#0f2742}
+.f360r-actions button:disabled,.f360r-admin-btn:disabled{opacity:.55;cursor:wait}
+.f360r-msg{flex:1 0 100%;font-size:12px;color:#526378;min-height:0}.f360r-msg:empty{display:none}.f360r-msg.error{color:#b91c1c}
+@media(max-width:700px){.f360r-toolbar{padding:12px;gap:9px}.f360r-heading{flex:1 0 100%}.f360r-toolbar label:not(.f360r-check){flex:1 1 155px}.f360r-actions{flex:1 0 100%}.f360r-actions button{flex:1}.f360r-toolbar .f360r-check{flex:1 0 100%}}

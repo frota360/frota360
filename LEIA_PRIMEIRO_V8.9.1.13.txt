@@ -1,0 +1,36 @@
+FROTA360 V8.9.1.13 — JORNADAS NO MENU E PERFIL OPERADOR
+
+BASE: V8.9.1.12 — Auditoria Historica corrigida (mantida sem alteracoes).
+
+ALTERACOES:
+- Nova aba Jornadas 360° no menu lateral: consultar, filtrar, iniciar,
+  encerrar e gerar PDF de uma jornada.
+- O relatorio PDF por aba reconhece Jornadas e aplica filtros de periodo,
+  veiculo, status e busca textual.
+- Operador: Dashboard, Veiculos (consulta), Jornadas, Vistorias,
+  Abastecimentos e Relatorios. Sem menu administrativo, unidades,
+  manutencoes, cobrancas, usuarios ou auditoria.
+- Em Relatorios, Operador recebe relatorios operacionais, sem secao de manutencao.
+- Gestores/administradores conservam os menus existentes.
+- Dados de cada empresa continuam consultados por company_id.
+- Nenhuma tabela foi alterada por este pacote. O SQL historico V8.9.1.12
+  incluido e SOMENTE PARA REFERENCIA: NAO o execute novamente.
+
+INSTALACAO:
+1. Guarde backup e versao atual do Netlify.
+2. Extraia o ZIP. Publique o CONTEUDO extraido no Netlify (index.html na raiz).
+3. Teste primeiro com administrador, depois com usuario real do tipo operator.
+4. Confirme a abertura, encerramento, vistoria, abastecimento e PDF.
+5. Se houver erro de permissao, execute apenas o arquivo
+   VERIFICAR_PERMISSOES_OPERADOR_V8.9.1.13.sql (somente leitura)
+   no Supabase SQL Editor. Nao aplique politicas RLS genericas sem revisao.
+
+SEGURANCA:
+- Esconder menu nao equivale a conceder ou bloquear acesso ao banco.
+- As politicas RLS do Supabase devem permitir SELECT/INSERT/UPDATE
+  apenas a usuarios autorizados da empresa correta.
+- O backend nao foi modificado nem testado com uma conta Operador real.
+- Para alteracao do KM do cadastro de veiculo, a aplicacao tenta gravar;
+  caso o perfil nao tenha permissao, a jornada e salva e a interface avisa
+  que o KM do cadastro nao foi atualizado.
+- O pacote nao foi publicado automaticamente.

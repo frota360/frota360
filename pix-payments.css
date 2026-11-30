@@ -1,0 +1,29 @@
+/* Frota360 V8.9.1 - Pix por veículo/mês */
+.f360pay-hero{background:linear-gradient(125deg,#071d2e,#114e63);border-radius:18px;color:#fff;padding:22px;margin-bottom:16px}
+.f360pay-hero h2{margin:0 0 6px}.f360pay-hero p{color:#d5e8ed;margin:0;line-height:1.5}
+.f360pay-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.f360pay-kpi,.f360pay-card{background:#fff;border:1px solid #e2e8f0;border-radius:15px;padding:18px}
+.f360pay-kpi span{display:block;color:#64748b;font-size:12px;font-weight:700}.f360pay-kpi strong{display:block;margin-top:8px;font-size:24px;color:#0f172a}
+.f360pay-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(290px,.92fr);gap:15px;align-items:start}
+.f360pay-card h3{margin:0 0 12px}.f360pay-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.f360pay-actions button,.f360pay-btn{border:0;background:#0f172a;color:white;border-radius:10px;padding:11px 14px;font-weight:800;cursor:pointer;width:auto}
+.f360pay-actions button.secondary,.f360pay-btn.secondary{border:1px solid #cbd5e1;background:white;color:#0f172a}
+.f360pay-actions button:disabled,.f360pay-btn:disabled{opacity:.6;cursor:wait}
+.f360pay-row{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid #eef2f7;padding:12px 0}
+.f360pay-row button{border:1px solid #cbd5e1;background:#fff;border-radius:9px;padding:8px 10px;cursor:pointer}
+.f360pay-row.selected{background:#f0f9ff;margin:0 -8px;padding:12px 8px;border-radius:8px}
+.f360pay-state{font-size:11px;font-weight:800;border-radius:999px;padding:5px 8px;white-space:nowrap;display:inline-block}
+.f360pay-state.pending{background:#fef3c7;color:#92400e}.f360pay-state.reported{background:#dbeafe;color:#1e40af}.f360pay-state.paid{background:#dcfce7;color:#166534}
+.f360pay-qr{display:block;width:min(100%,300px);height:auto;margin:10px auto;border:1px solid #e2e8f0;border-radius:12px;image-rendering:pixelated}
+.f360pay-code{font:11px/1.5 monospace;word-break:break-all;background:#f1f5f9;padding:12px;border-radius:9px;max-height:92px;overflow:auto;user-select:all}
+.f360pay-note{font-size:12px;color:#64748b;line-height:1.55;margin:12px 0}
+.f360pay-inline{display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin:12px 0}
+.f360pay-inline label{font-size:12px;color:#334155;font-weight:700}.f360pay-inline input,.f360pay-inline select{margin:5px 0 0;min-width:175px;width:auto;max-width:100%}
+.f360pay-msg{font-size:13px;min-height:16px;margin:8px 0;color:#334155}
+.f360pay-admin{border:1px solid #a7d3e4;border-radius:14px;background:#eff8fb;padding:16px;margin:12px 0}
+.f360pay-admin-list{display:grid;gap:9px;max-height:460px;overflow:auto;margin-top:10px}
+.f360pay-admin-item{background:#fff;border:1px solid #dbe5eb;border-radius:12px;padding:12px;display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.f360pay-admin-item small{display:block;color:#64748b;margin-top:5px}
+.f360pay-admin-item .f360pay-actions button{padding:8px 10px;font-size:12px}
+@media(max-width:880px){.f360pay-layout{grid-template-columns:1fr}.f360pay-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.f360pay-kpis{grid-template-columns:1fr}.f360pay-card{padding:14px}.f360pay-inline{align-items:stretch;flex-direction:column}.f360pay-inline input,.f360pay-inline select{width:100%}}

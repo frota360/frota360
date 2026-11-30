@@ -1,0 +1,11 @@
+Frota360 v8.9.1.12 - Auditoria Histórica
+
+1. Fazer backup do banco e do site.
+2. Executar SUPABASE_ATIVAR_AUDITORIA_HISTORICA_V8.9.1.12.sql no SQL Editor do projeto correto.
+3. Conferir contagens da tabela f360_audit_history e permissões de admin por empresa.
+4. Publicar o conteúdo deste pacote no Netlify.
+5. Testar aba Auditoria e PDF, alternando empresas e filtros.
+
+Atenção: snapshot histórico não recupera alterações/exclusões anteriores nem usuários ausentes dos dados. A tabela audit_logs legada não é incorporada por ter estrutura ainda não verificada.
+
+Correção de segurança da atribuição: company_members.user_id é o membro incluído, não o autor. Se a fonte não registra quem criou, a interface indica "Responsável não registrado".

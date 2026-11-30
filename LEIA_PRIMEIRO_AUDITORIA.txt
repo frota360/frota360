@@ -1,0 +1,51 @@
+FROTA360 V8.9.1.10 — AUDITORIA E RELATORIO PDF FILTRADO
+========================================================
+
+ATENCAO: SAO NECESSARIAS DUAS ETAPAS, NESTA ORDEM:
+
+1) ATIVAR A AUDITORIA NO SUPABASE
+   - Acesse o SQL Editor do projeto Supabase Frota360.
+   - Abra o arquivo SUPABASE_ATIVAR_AUDITORIA_V8.9.1.10.sql.
+   - Cole o conteudo no SQL Editor e execute com sua conta administradora.
+   - Verifique se apareceu "Success" sem erros.
+   - O SQL cria a tabela de auditoria, politica RLS e gatilhos para registrar
+     inclusoes, alteracoes e exclusoes em tabelas operacionais existentes.
+   - Nao exclui nem altera os dados atuais dos veiculos, vistorias etc.
+   - O historico comeca a ser registrado a partir da ativacao. NAO e retroativo.
+
+2) PUBLICAR O APLICATIVO NO NETLIFY
+   - Se voce recebeu o pacote PUBLICAR_NO_WINDOWS, extraia TODOS os arquivos.
+   - Execute CLIQUE_AQUI_PARA_PUBLICAR.bat em um PC com Node.js LTS.
+   - Entre na mesma conta Netlify que administra o site frota360-59ha.
+   - Alternativa: publique o ZIP NETLIFY no projeto EXISTENTE, nao crie outro site.
+   - Atualize o navegador com Ctrl+F5.
+
+COMO USAR
+   - Entre com perfil owner/admin da empresa.
+   - Clique em "Auditoria" no menu lateral.
+   - Filtre por data/hora inicial/final, acao, modulo, responsavel e veiculo.
+   - Clique em "Aplicar filtros" para consultar.
+   - Clique em "Gerar PDF da auditoria" e selecione "Salvar como PDF".
+   - O PDF exporta todos os eventos que correspondem aos filtros, ate 10.000;
+     se houver mais, reduza o periodo para evitar relatorios incompletos.
+
+SEGURANCA
+   - Apenas administradores da empresa (owner/admin) podem consultar o historico.
+   - O banco usa RLS e company_id para isolar as empresas.
+   - O registro e gerado por gatilho no banco; o navegador nao pode escrever logs.
+   - O registro mostra quais campos mudaram, sem salvar valores antigos/novos.
+   - Eventos com actor_id vazio sao exibidos como "Sistema / integracao".
+   - A auditoria de login/acesso ao aplicativo NAO esta incluida nesta versao.
+
+ESCOPO
+   - Veiculos, fotos de veiculos, vistorias e fotos, abastecimentos,
+     manutencoes, jornadas, unidades, usuarios/vinculos, empresas,
+     assinaturas/planos e cobrancas Pix, quando a tabela existir.
+   - Preserva o restante da V8.9.1.9, incluindo PDFs por aba e avarias.
+
+VALIDACAO
+   - Interface, controle de acesso admin/operador, filtros e PDF testados
+     localmente com DADOS SIMULADOS (nada foi alterado em producao).
+   - O SQL nao foi executado no Supabase real: a conexao disponivel nao possui
+     permissao administrativa. Execute manualmente conforme etapa 1.
+   - O Netlify de producao nao foi atualizado por esta entrega.
