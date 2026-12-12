@@ -260,7 +260,7 @@ async function attachmentSections(type,d,ctx,rows,vehicle){
  }
  return parts;
 }
-function printableHtml(title,p,company,content,notice=''){
+function printableHtml(title,p,company,content,notice='',singleFuel=false){
  const generated=dateTime(new Date());
  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(title)} — Frota360</title><style>
  @page{size:A4 landscape;margin:12mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#1f2937;margin:0;padding:0;font-size:10px;line-height:1.45}
@@ -268,6 +268,20 @@ function printableHtml(title,p,company,content,notice=''){
  .stats{display:flex;flex-wrap:wrap;gap:9px;margin:12px 0}.stats>div{border:1px solid #dbe3ea;background:#f8fafc;border-radius:7px;min-width:125px;padding:8px 11px}.stats span{display:block;color:#64748b;font-size:9px}.stats b{display:block;color:#0d334f;font-size:15px;margin-top:3px}
  .section{margin:22px 0 14px;break-inside:auto}.section h2{font-size:15px;color:#0b314d;border-bottom:1px solid #cad5e1;padding:0 0 6px;margin:0 0 8px}.table-scroll{width:100%;overflow:visible}table{width:100%;border-collapse:collapse;table-layout:auto;font-size:9px}th{background:#0f2742;color:#fff;text-align:left;font-weight:700;padding:7px 6px}td{padding:6px;border-bottom:1px solid #dbe3ea;vertical-align:top;overflow-wrap:anywhere}tbody tr:nth-child(even){background:#f6f8fa}thead{display:table-header-group}tr{break-inside:avoid}.none{text-align:center;color:#64748b;padding:20px}.photo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.photo-card{border:1px solid #cbd5e1;border-radius:8px;padding:8px;break-inside:avoid;min-width:0}.photo-card b,.photo-card small{display:block;margin-bottom:4px}.photo-card small{color:#64748b}.photo-card img{display:block;width:100%;max-height:205mm;object-fit:contain;background:#f8fafc}.foot{margin-top:22px;padding-top:10px;border-top:1px solid #cbd5e1;font-size:9px;color:#64748b}.printbar{position:sticky;top:0;z-index:9;background:#0f2742;color:#fff;padding:9px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px}.printbar button{background:#fff;color:#0f2742;border:0;padding:9px 13px;border-radius:7px;font-weight:700;cursor:pointer}.printbar .hint{font-size:11px}
  @media print{.printbar{display:none}.section{page-break-inside:auto}a{color:inherit;text-decoration:none}.photo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+ ${singleFuel?`
+ @page{size:A4 portrait;margin:10mm}
+ .top,.period,.stats>div{padding:6px}
+ .meta{max-width:65%}
+ .section,.period,.stats,.foot{margin:8px 0}
+ .section h2{font-size:14px;padding-bottom:3px;margin-bottom:5px}
+ .stats>div{flex:1}
+ table{font-size:10px}
+ th,td{padding:5px 3px}
+ th{color:#123451;background:#e2edf5}
+ .photo-grid{display:block}
+ .photo-card img{height:143mm;max-height:143mm;object-fit:contain}
+ .foot{padding-top:5px}
+ `:''}
  </style></head><body><div class="printbar"><span class="hint">Relatório preparado. Na impressão, selecione <b>Salvar como PDF</b>.</span><div><button onclick="window.print()">Imprimir / Salvar PDF</button> <button onclick="window.close()">Fechar</button></div></div><div class="top"><div><div class="brand">Frota360</div><div class="subtitle">${esc(title)}</div></div><div class="meta"><b>${esc(company)}</b><br>Emitido em ${esc(generated)}<br>Relatório V8.9.1.10</div></div><div class="period">Filtro de data e hora: ${esc(p.label)}</div>${notice?`<p class="note">${esc(notice)}</p>`:''}${content}<div class="foot">Frota360 • Documento gerado com os registros disponíveis à empresa autenticada • ${esc(generated)}</div></body></html>`;
 }
 function writeWindow(win,html){win.document.open();win.document.write(html);win.document.close();}
@@ -315,12 +329,13 @@ async function generate(admin=false){
  const btn=byId('f360rGenerate');working=true;if(btn)btn.disabled=true;message('Consultando registros e preparando o PDF...');
  try{
   const startCompany=currentCompany.id,startUser=currentUser.id;
-  let content='',title=admin?'Administração de empresas':activeTitle(ctx),notice='';
+  let singleFuel=false,content='',title=admin?'Administração de empresas':activeTitle(ctx),notice='';
   if(admin){content=await adminReport(p);notice='Empresas representam a situação atual; o período filtra as cobranças por data/hora de emissão.'}
   else if(ctx.financial){content=await matrixReport(p);notice='O período filtra as cobranças pela data/hora de emissão.'}
   else{
    const {type,data}=await collect(ctx,p);
    const result=sectionsFor(ctx,p,type,data);
+   singleFuel=type==='refuelings' && result.attachmentRows.refuelings.length===1;
    content=result.sections.join('');
    const extra=await attachmentSections(type,data,ctx,result.attachmentRows,result.vehicle);
    content+=extra.join('');
@@ -328,7 +343,7 @@ async function generate(admin=false){
    if(String(currentMembership?.role||'')==='operator'&&['reports','dashboard'].includes(type))notice+=' Perfil Operador: relatório operacional sem dados de manutenção.';
   }
   if(currentCompany?.id!==startCompany||currentUser?.id!==startUser)throw Error('A empresa ou sessão foi alterada durante a geração. Tente novamente.');
-  writeWindow(win,printableHtml(title,p,admin?'Administração da plataforma':currentCompany.name||'Empresa',content,notice));
+  writeWindow(win,printableHtml(title,p,admin?'Administração da plataforma':currentCompany.name||'Empresa',content,notice,singleFuel));
   message('Relatório preparado. Na janela aberta, escolha “Salvar como PDF”.');readyToPrint(win);
  }catch(e){console.error('Relatório por aba',e);message('Não foi possível gerar o relatório: '+(e?.message||e),true);if(!win.closed){writeWindow(win,`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><body style="font:15px Arial;padding:28px"><h2>Não foi possível gerar o relatório</h2><p>${esc(e?.message||e)}</p><button onclick="window.close()">Fechar</button></body></html>`);}}
  finally{working=false;if(btn)btn.disabled=false}
