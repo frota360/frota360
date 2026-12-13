@@ -288,6 +288,7 @@ function printableHtml(title,p,company,content,notice='',singleFuel=false){
  .section:has(.none):not(:has(tbody td:not(.none))) h2:after{content:" · Sem registros";font-weight:normal;font-size:10px}
  .section:has(.none):not(:has(tbody td:not(.none))) .stats{display:none}
  .fuel-grid .photo-card:not(:only-child) img{max-height:93mm}
+ .fuel-grid:has(>article:nth-child(4)):not(:has(>article:nth-child(5))) .photo-card{width:24.2%;font-size:9px;padding:3px}
  }
  ${singleFuel?`
  @page{size:A4 portrait;margin:10mm}
