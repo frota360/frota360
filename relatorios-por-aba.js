@@ -187,7 +187,7 @@ function sectionsFor(ctx,p,type,d){
  }
  if(['refuelings','consolidated','dashboard','reports'].includes(type)){
   const total=rRows.reduce((a,x)=>a+Number(x.total_amount||0),0),liters=rRows.reduce((a,x)=>a+Number(x.liters||0),0);
-  sections.push(section('Abastecimentos',summary([['Abastecimentos',num(rRows.length)],['Litros',`${num(liters)} L`],['Valor total',brl(total)]])+rowTable(['Data / hora','Veículo','Motorista','KM','Litros','R$/L','Valor total','Observações'],rRows.map(x=>[dateTime(x.created_at),vehicle(x.vehicle_id),x.driver_name,num(x.odometer),num(x.liters),brl(x.price_per_liter),brl(x.total_amount),x.notes]))));
+  sections.push(section('Abastecimentos',summary([['Abastecimentos',num(rRows.length)],['Litros',`${num(liters)} L`],['Valor total',brl(total)]])+rowTable(['Data / hora','Veículo','Motorista','KM','Litros','R$/L','Valor total','Observações'],rRows.map((x,i)=>[(i+1)+' · '+dateTime(x.created_at),vehicle(x.vehicle_id),x.driver_name,num(x.odometer),num(x.liters),brl(x.price_per_liter),brl(x.total_amount),x.notes]))));
  }
  if(['maintenance','consolidated','dashboard','reports'].includes(type)&&!(String(currentMembership?.role||'')==='operator'&&['dashboard','reports'].includes(type))){
   sections.push(section('Manutenções',summary([['Registros',num(mRows.length)],['Custo total',brl(mRows.reduce((a,x)=>a+Number(x.cost||0),0))]])+rowTable(['Registro','Veículo','Tipo','Descrição','Situação','KM','Fornecedor','NF / OS','Custo'],mRows.map(x=>[dateTime(x.created_at),vehicle(x.vehicle_id),typeof m931CL==='function'?m931CL(x.category):x.category,x.description,typeof m931SL==='function'?m931SL(x.status):x.status,num(x.odometer),x.supplier,x.invoice_number,brl(x.cost)]))));
@@ -221,8 +221,8 @@ async function attachmentSections(type,d,ctx,rows,vehicle){
  }
  const tickets=rows.refuelings.filter(x=>x.ticket_path);
  if(tickets.length){
-  const cards=await withConcurrency(tickets,async x=>{const url=await signed('fuel-tickets',x.ticket_path);return url?imageCard(url,'Comprovante de abastecimento',`${dateTime(x.created_at)} • ${vehicle(x.vehicle_id)} • ${brl(x.total_amount)}`):''});
-  parts.push(section('Comprovantes de abastecimento',cards.length?`<div class="photo-grid">${cards.join('')}</div>`:'<p>Comprovantes indisponíveis.</p>'));
+  const cards=await withConcurrency(tickets,async x=>{const url=await signed('fuel-tickets',x.ticket_path);return url?imageCard(url,'Ticket '+(rows.refuelings.indexOf(x)+1),`${dateTime(x.created_at)} • ${vehicle(x.vehicle_id)} • ${brl(x.total_amount)}`):''});
+  parts.push(section('Comprovantes de abastecimento',cards.length?`<div class="photo-grid fuel-grid">${cards.join('')}</div>`:'<p>Comprovantes indisponíveis.</p>'));
  }
  const maint=rows.maintenance.filter(x=>x.attachment_path);
  if(maint.length){
@@ -263,11 +263,26 @@ async function attachmentSections(type,d,ctx,rows,vehicle){
 function printableHtml(title,p,company,content,notice='',singleFuel=false){
  const generated=dateTime(new Date());
  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(title)} — Frota360</title><style>
- @page{size:A4 landscape;margin:12mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#1f2937;margin:0;padding:0;font-size:10px;line-height:1.45}
+ @page{size:A4 portrait;margin:9mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#1f2937;margin:0;padding:0;font-size:10px;line-height:1.45}
  .top{padding:15px 0;border-bottom:3px solid #0d3c59;display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.brand{font-size:22px;font-weight:800;color:#0b314d}.subtitle{font-size:14px;margin-top:4px;font-weight:700}.meta{text-align:right;font-size:10px;color:#475569}.period{padding:9px 12px;margin:12px 0;background:#edf5fa;border-radius:7px;color:#1e4055;font-weight:700}.note{font-size:9px;color:#64748b;margin-top:5px}
  .stats{display:flex;flex-wrap:wrap;gap:9px;margin:12px 0}.stats>div{border:1px solid #dbe3ea;background:#f8fafc;border-radius:7px;min-width:125px;padding:8px 11px}.stats span{display:block;color:#64748b;font-size:9px}.stats b{display:block;color:#0d334f;font-size:15px;margin-top:3px}
  .section{margin:22px 0 14px;break-inside:auto}.section h2{font-size:15px;color:#0b314d;border-bottom:1px solid #cad5e1;padding:0 0 6px;margin:0 0 8px}.table-scroll{width:100%;overflow:visible}table{width:100%;border-collapse:collapse;table-layout:auto;font-size:9px}th{background:#0f2742;color:#fff;text-align:left;font-weight:700;padding:7px 6px}td{padding:6px;border-bottom:1px solid #dbe3ea;vertical-align:top;overflow-wrap:anywhere}tbody tr:nth-child(even){background:#f6f8fa}thead{display:table-header-group}tr{break-inside:avoid}.none{text-align:center;color:#64748b;padding:20px}.photo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.photo-card{border:1px solid #cbd5e1;border-radius:8px;padding:8px;break-inside:avoid;min-width:0}.photo-card b,.photo-card small{display:block;margin-bottom:4px}.photo-card small{color:#64748b}.photo-card img{display:block;width:100%;max-height:205mm;object-fit:contain;background:#f8fafc}.foot{margin-top:22px;padding-top:10px;border-top:1px solid #cbd5e1;font-size:9px;color:#64748b}.printbar{position:sticky;top:0;z-index:9;background:#0f2742;color:#fff;padding:9px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px}.printbar button{background:#fff;color:#0f2742;border:0;padding:9px 13px;border-radius:7px;font-weight:700;cursor:pointer}.printbar .hint{font-size:11px}
  @media print{.printbar{display:none}.section{page-break-inside:auto}a{color:inherit;text-decoration:none}.photo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+ @media print{
+ body{line-height:1.24}.top,.period,.stats>div{padding:4px}.meta{max-width:64%}
+ .section,.period,.stats,.foot,.note{margin:5px 0}
+ .section h2{font-size:13px;margin:0 0 4px;padding-bottom:2px;break-after:avoid}
+ .stats{break-after:avoid}.stats>div{display:flex;align-items:center;gap:6px;min-width:0}
+ .stats>div b{font-size:12px;margin:0}
+ th,td{padding:4px 3px;overflow-wrap:anywhere}th{color:#123451;background:#e2edf5}
+ .table-scroll:has(.none) thead{display:none}.none{padding:3px}
+ .fuel-grid{display:block;font-size:0}.fuel-grid .photo-card{display:inline-block;vertical-align:top;width:32.6%;margin:0 .35% 5px;font-size:10px;padding:4px;page-break-inside:avoid}
+ .fuel-grid .photo-card:only-child{width:99%}
+ .fuel-grid .photo-card:first-child:nth-last-child(2),.fuel-grid .photo-card:first-child:nth-last-child(2)+article{width:49%}
+ .fuel-grid .photo-card img{height:auto;max-height:107mm}
+ .fuel-grid .photo-card:only-child img{max-height:143mm}
+ .foot{padding-top:4px}
+ }
  ${singleFuel?`
  @page{size:A4 portrait;margin:10mm}
  .top,.period,.stats>div{padding:6px}
@@ -338,6 +353,12 @@ async function generate(admin=false){
    singleFuel=type==='refuelings' && result.attachmentRows.refuelings.length===1;
    content=result.sections.join('');
    const extra=await attachmentSections(type,data,ctx,result.attachmentRows,result.vehicle);
+   const fuelIndex=result.sections.findIndex(html=>html.includes('<h2>Abastecimentos</h2>'));
+   const ticketIndex=extra.findIndex(html=>html.includes('class="photo-grid fuel-grid"'));
+   if(fuelIndex>=0 && ticketIndex>=0){
+    result.sections.splice(fuelIndex+1,0,...extra.splice(ticketIndex,1));
+    content=result.sections.join('');
+   }
    content+=extra.join('');
    notice=['vehicles','users','units'].includes(type)?'Nestes cadastros, o filtro de data/hora considera a data de criação do registro. Os status apresentados são os atuais.':type==='maintenance'?'O filtro de data/hora considera a data de registro da manutenção (não a data agendada ou de conclusão).':type==='journeys'?'O filtro de data/hora considera o início da jornada.':type==='billing'?'O filtro de data/hora considera a emissão da cobrança.':'O filtro de data/hora considera o registro de cada evento; para jornadas, o início.';
    if(String(currentMembership?.role||'')==='operator'&&['reports','dashboard'].includes(type))notice+=' Perfil Operador: relatório operacional sem dados de manutenção.';
