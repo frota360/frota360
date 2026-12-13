@@ -282,6 +282,12 @@ function printableHtml(title,p,company,content,notice='',singleFuel=false){
  .fuel-grid .photo-card img{height:auto;max-height:107mm}
  .fuel-grid .photo-card:only-child img{max-height:143mm}
  .foot{padding-top:4px}
+ .stats{display:block;margin:3px 0}.stats>div{display:inline-block;padding:2px 5px;margin-right:3px;border-radius:3px}
+ .stats>div span,.stats>div b{display:inline;font-size:10px;margin:0}.stats>div b{margin-left:5px}
+ .section .table-scroll:has(.none){display:none}
+ .section:has(.none):not(:has(tbody td:not(.none))) h2:after{content:" · Sem registros";font-weight:normal;font-size:10px}
+ .section:has(.none):not(:has(tbody td:not(.none))) .stats{display:none}
+ .fuel-grid .photo-card:not(:only-child) img{max-height:93mm}
  }
  ${singleFuel?`
  @page{size:A4 portrait;margin:10mm}
