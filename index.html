@@ -1758,11 +1758,84 @@ function clearRefuelingPeriod(){
  refDateTo.value="";
  renderRefuelings();
 }
+function canEditFuel(){
+ return currentCompany?.id && currentMembership?.company_id===currentCompany.id &&
+ currentMembership.status==='active' && ['admin','owner'].includes(currentMembership.role);
+}
+function editFuel(id){
+ if(!canEditFuel())return;
+ const cid=currentCompany.id, uid=currentUser.id;
+ const r=refuelingsCache.find(x=>x.id===id&&x.company_id===cid);
+ if(!r)return;
+ const dialog=document.createElement('dialog');
+ dialog.style.cssText='width:min(520px,94vw);max-height:90dvh;overflow:auto;border:0;border-radius:16px;padding:20px;background:white;color:#17324b';
+ dialog.innerHTML='<form><h3>Editar abastecimento</h3><p></p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:10px"></div><p><strong></strong></p><small>O comprovante e o autor serão mantidos. A quilometragem editada vale apenas para este registro.</small><p role="status"></p><div class="row-actions"><button type="button" class="mini">Cancelar</button><button type="submit" class="primary">Salvar alterações</button></div></form>';
+ const form=dialog.firstChild, box=form.querySelector('div'), msg=form.querySelector('[role=status]'), save=form.querySelector('[type=submit]');
+ form.querySelector('p').textContent=refVehicleLabel(r.vehicle_id)+' • '+new Date(r.created_at).toLocaleString('pt-BR');
+ const fields={}, initial={};
+ for(const [key,label] of Object.entries({driver_name:'Motorista',employee_code:'Matrícula',job_title:'Cargo / graduação',odometer:'Hodômetro (km)',price_per_liter:'Valor do litro (R$)',liters:'Quantidade (L)',account_balance:'Saldo (R$)',notes:'Observações'})){
+  const wrap=document.createElement('label'), el=document.createElement(key==='notes'?'textarea':'input');
+  const numeric=['odometer','price_per_liter','liters','account_balance'].includes(key);
+  wrap.textContent=label;
+  if(numeric)el.inputMode='decimal';
+  el.style.cssText='width:100%;box-sizing:border-box;padding:9px;border:1px solid #b9cad7;border-radius:7px';
+  el.value=numeric?String(r[key]??'').replace('.',','):r[key]??'';
+  initial[key]=el.value; fields[key]=el;wrap.append(el);box.append(wrap);
+ }
+ const value=k=>fields[k].value.trim(), changed=k=>fields[k].value!==initial[k];
+ const num=k=>/^-?\d+([.,]\d+)?$/.test(value(k))?Number(value(k).replace(',','.')):NaN;
+ function total(){
+  return changed('liters')||changed('price_per_liter')?Math.round((num('liters')*num('price_per_liter')+Number.EPSILON)*100)/100:Number(r.total_amount);
+ }
+ form.oninput=()=>form.querySelector('strong').textContent='Total • '+(Number.isFinite(total())?money(total()):'—');
+ form.oninput();
+ form.querySelector('button').onclick=()=>dialog.close();
+ dialog.oncancel=e=>{if(save.disabled)e.preventDefault()};
+ dialog.onclose=()=>dialog.remove();
+ form.onsubmit=async e=>{
+  e.preventDefault();
+  if(save.disabled)return;
+  if(!canEditFuel()||currentCompany.id!==cid||currentUser.id!==uid)return dialog.close();
+  const patch={};
+  for(const k of ['driver_name','employee_code','job_title','notes'])if(changed(k))patch[k]=value(k)||null;
+  if(changed('odometer')){
+   if(!Number.isSafeInteger(num('odometer'))||num('odometer')<0)return msg.textContent='Informe a quilometragem em números inteiros positivos ou zero.';
+   patch.odometer=num('odometer');
+  }
+  if(changed('account_balance')){
+   if(value('account_balance')&&!Number.isFinite(num('account_balance')))return msg.textContent='Confira o saldo.';
+   patch.account_balance=value('account_balance')?num('account_balance'):null;
+  }
+  if(changed('liters')||changed('price_per_liter')){
+   if(!(num('liters')>0&&num('price_per_liter')>0&&total()>0&&Number.isFinite(total())))return msg.textContent='Confira a quantidade e o preço por litro.';
+   patch.price_per_liter=num('price_per_liter');patch.total_amount=total();
+  }
+  if(!Object.keys(patch).length)return dialog.close();
+  for(const el of form.elements)el.disabled=true;
+  msg.textContent='Salvando…';
+  try{
+   const member=await SB.from('company_members').select('role').eq('company_id',cid).eq('user_id',uid).eq('status','active').single();
+   if(!['admin','owner'].includes(member.data?.role)||!canEditFuel()||currentCompany.id!==cid||currentUser.id!==uid)throw Error('Não foi possível confirmar a permissão de administrador.');
+   let query=SB.from('refuelings').update(patch).eq('company_id',cid).eq('id',id);
+   for(const k of Object.keys(patch))query=r[k]==null?query.is(k,null):query.eq(k,r[k]);
+   const result=await query.select('id').single();
+   if(result.error||!result.data)throw Error('Não foi possível confirmar a edição. Atualize a lista e confira suas permissões.');
+  }catch(err){
+   msg.textContent=err.message;for(const el of form.elements)el.disabled=false;return;
+  }
+  dialog.close();
+  if(currentCompany?.id===cid){
+   refuelingDetail.classList.add('hidden');
+   await loadRefuelings();await renderDashboard();
+  }
+ };
+ document.body.append(dialog);dialog.showModal();
+}
 function renderRefuelings(){
  const rows=filteredRefuelings(),liters=rows.reduce((a,x)=>a+Number(x.liters||0),0),amount=rows.reduce((a,x)=>a+Number(x.total_amount||0),0);
  refCount.textContent=rows.length;refLitersTotal.textContent=liters.toLocaleString('pt-BR',{maximumFractionDigits:2})+' L';refAmountTotal.textContent=money(amount);refAvgPrice.textContent=money(liters>0?amount/liters:0);
- refuelingsBody.innerHTML=rows.map(r=>`<tr><td>${new Date(r.created_at).toLocaleString('pt-BR')}</td><td><b>${escapeHtml(refVehicleLabel(r.vehicle_id))}</b></td><td>${Number(r.odometer||0).toLocaleString('pt-BR')} km</td><td>${Number(r.liters||0).toLocaleString('pt-BR',{maximumFractionDigits:3})} L</td><td>${money(r.price_per_liter)}</td><td><b>${money(r.total_amount)}</b></td><td>${escapeHtml(r.driver_name||'—')}</td><td>${r.ticket_path?'📎 Sim':'—'}</td><td><div class="row-actions"><button class="mini" onclick="viewRefueling('${r.id}')">Ver</button>${['owner','admin'].includes(String(currentMembership?.role||''))?`<button class="mini danger" onclick="deleteRefueling('${r.id}')">Excluir</button>`:''}</div></td></tr>`).join('');
- refuelingMobileList.innerHTML=rows.map(r=>`<div class="ref-mobile-card"><div class="ref-card-head"><b>${escapeHtml(refVehicleLabel(r.vehicle_id))}</b><strong>${money(r.total_amount)}</strong></div><div>${new Date(r.created_at).toLocaleString('pt-BR')} • ${Number(r.liters||0).toLocaleString('pt-BR')} L</div><small>${Number(r.odometer||0).toLocaleString('pt-BR')} km • ${escapeHtml(r.driver_name||'Sem motorista')}</small><div class="row-actions"><button class="mini" onclick="viewRefueling('${r.id}')">Ver detalhes</button></div></div>`).join('');
+ refuelingsBody.innerHTML=rows.map(r=>`<tr><td>${new Date(r.created_at).toLocaleString('pt-BR')}</td><td><b>${escapeHtml(refVehicleLabel(r.vehicle_id))}</b></td><td>${Number(r.odometer||0).toLocaleString('pt-BR')} km</td><td>${Number(r.liters||0).toLocaleString('pt-BR',{maximumFractionDigits:3})} L</td><td>${money(r.price_per_liter)}</td><td><b>${money(r.total_amount)}</b></td><td>${escapeHtml(r.driver_name||'—')}</td><td>${r.ticket_path?'📎 Sim':'—'}</td><td><div class="row-actions"><button class="mini" onclick="viewRefueling('${r.id}')">Ver</button>${canEditFuel()?`<button class="mini" onclick="editFuel('${r.id}')">Editar</button>`:""}${['owner','admin'].includes(String(currentMembership?.role||''))?`<button class="mini danger" onclick="deleteRefueling('${r.id}')">Excluir</button>`:''}</div></td></tr>`).join('');
+ refuelingMobileList.innerHTML=rows.map(r=>`<div class="ref-mobile-card"><div class="ref-card-head"><b>${escapeHtml(refVehicleLabel(r.vehicle_id))}</b><strong>${money(r.total_amount)}</strong></div><div>${new Date(r.created_at).toLocaleString('pt-BR')} • ${Number(r.liters||0).toLocaleString('pt-BR')} L</div><small>${Number(r.odometer||0).toLocaleString('pt-BR')} km • ${escapeHtml(r.driver_name||'Sem motorista')}</small><div class="row-actions"><button class="mini" onclick="viewRefueling('${r.id}')">Ver detalhes</button>${canEditFuel()?`<button class="mini" onclick="editFuel('${r.id}')">Editar</button>`:""}</div></div>`).join('');
  refuelingsEmpty.classList.toggle('hidden',rows.length>0);
 }
 async function saveRefueling(){
