@@ -131,7 +131,7 @@ async function collect(ctx,p){
  const [vehicles,units]=await Promise.all([fetchRows('vehicles','created_at',p,{period:false}),fetchRows('units','created_at',p,{period:false})]);
  const data={vehicles,units,inspections:[],refuelings:[],maintenance:[],journeys:[],users:[],invoices:[],photos:[],gallery:[],profiles:[]};
  const isOperator=String(currentMembership?.role||'')==='operator';
- const wants={inspections:['inspections','consolidated','dashboard','reports'].includes(type),refuelings:['refuelings','consolidated','dashboard','reports'].includes(type),maintenance:!isOperator&&['maintenance','consolidated','dashboard','reports'].includes(type),journeys:['journeys','consolidated','dashboard','reports'].includes(type)};
+ const wants={inspections:f360CanOpenScreen('inspections')&&['inspections','consolidated','dashboard','reports'].includes(type),refuelings:['refuelings','consolidated','dashboard','reports'].includes(type),maintenance:!isOperator&&['maintenance','consolidated','dashboard','reports'].includes(type),journeys:['journeys','consolidated','dashboard','reports'].includes(type)};
  const jobs=[];
  if(wants.inspections)jobs.push(fetchRows('inspections','created_at',p,{vehicleId:ctx.vehicleId}).then(a=>data.inspections=a));
  if(wants.refuelings)jobs.push(fetchRows('refuelings','created_at',p,{vehicleId:ctx.vehicleId}).then(a=>data.refuelings=a));
@@ -181,7 +181,7 @@ function sectionsFor(ctx,p,type,d){
  if(type==='billing'){
   sections.push(section('Mensalidades e pagamentos',summary([['Cobranças emitidas',num(d.invoices.length)],['Total emitido',brl(d.invoices.reduce((a,x)=>a+Number(x.amount||0),0))],['Confirmado',brl(d.invoices.filter(x=>x.status==='paid').reduce((a,x)=>a+Number(x.amount||0),0))]])+rowTable(['Emissão','Referência','Veículos','Valor','Situação','Confirmação'],d.invoices.map(x=>[dateTime(x.created_at),onlyDate(x.reference_month),x.vehicle_count,brl(x.amount),typeof f360PixState==='function'?f360PixState(x.status):x.status,dateTime(x.confirmed_at)]))));
  }
- if(['inspections','consolidated','dashboard','reports'].includes(type)){
+ if(f360CanOpenScreen('inspections')&&['inspections','consolidated','dashboard','reports'].includes(type)){
   const avariaStatus=x=>x?.checklist?.avarias_presente===true?'Sim':x?.checklist?.avarias_presente===false?'Não':String(x?.checklist?.avarias_descricao||'').trim()?'Sim (registro anterior)':'Não informado';
   sections.push(section('Vistorias',summary([['Vistorias',num(iRows.length)],['Com avarias',num(iRows.filter(x=>avariaStatus(x).startsWith('Sim')).length)],['Sem avarias',num(iRows.filter(x=>avariaStatus(x)==='Não').length)],['Não informado',num(iRows.filter(x=>avariaStatus(x)==='Não informado').length)]])+rowTable(['Data / hora','Veículo','Responsável','KM','Combustível','Checklist','Possui avarias?','Descrição das avarias','Observações'],iRows.map(x=>[dateTime(x.created_at),vehicle(x.vehicle_id),profile(x.user_id),num(x.odometer),x.fuel_level,inspectionLines(x.checklist).join('\n'),avariaStatus(x),x.checklist?.avarias_descricao,x.notes]))));
  }

@@ -458,6 +458,10 @@ body.v872-modal-open{overflow:hidden!important}
 .r878-version{display:block;color:#64748b;margin-top:2px}
 .r878-page{break-inside:avoid;page-break-inside:avoid;margin:8px 0 14px}
 .r878-page img{display:block;max-width:100%;max-height:255mm;width:auto;height:auto;margin:6px auto 0;object-fit:contain;border:1px solid #dfe6ec;border-radius:6px}
+</style><style>
+body:not(.canViewInspections) :is(.metric-card.inspection,[data-screen="inspections"],#inspections,.inspectionOnly,#v360Tabs button[onclick*="inspections"]){display:none!important}
+#journeyShots .mini{min-height:36px}
+#v87Modal button:disabled{opacity:.5;cursor:not-allowed}
 </style></head>
 <body>
 
@@ -1229,13 +1233,15 @@ async function createCompany(){
 }
 function f360OperatorRole(){return String(currentMembership?.role||"")==="operator";}
 function f360CanOpenScreen(name){
+ if(name==="inspections")return !!currentCompany?.id&&currentMembership?.company_id===currentCompany.id&&currentMembership.status==="active"&&["owner","admin"].includes(currentMembership.role);
  if(!f360OperatorRole())return true;
- return ["dashboard","vehicles","journeys","inspections","refuelings","reports"].includes(name);
+ return ["dashboard","vehicles","journeys","refuelings","reports"].includes(name);
 }
 function f360ApplyRoleNavigation(){
+ document.body.classList.toggle("canViewInspections",!!f360CanOpenScreen("inspections"));
  const restricted=f360OperatorRole();
  document.querySelectorAll(".nav button[data-screen]").forEach(btn=>{
-  if(btn.dataset.screen!=="audit")btn.classList.toggle("hidden",restricted&&!f360CanOpenScreen(btn.dataset.screen));
+  if(btn.dataset.screen!=="audit")btn.classList.toggle("hidden",(restricted||btn.dataset.screen==="inspections")&&!f360CanOpenScreen(btn.dataset.screen));
  });
  // O administrador da plataforma permanece controlado pelo módulo próprio.
  if(restricted){
@@ -1246,7 +1252,7 @@ function f360ApplyRoleNavigation(){
  document.getElementById('v360EditBtn')?.classList.toggle('hidden',restricted);
  document.querySelectorAll('#v360Tabs button').forEach(btn=>{
   const blocked=['maintenance','documents','costs'].some(tab=>btn.getAttribute('onclick')?.includes("'"+tab+"'"));
-  btn.classList.toggle('hidden',restricted&&blocked);
+  btn.classList.toggle('hidden',(restricted&&blocked)||(btn.getAttribute('onclick')?.includes("'inspections'")&&!f360CanOpenScreen('inspections')));
  });
 }
 function f360CanWriteOperation(){
@@ -1622,7 +1628,7 @@ async function openVehicle360(id){
  const sb=document.getElementById("v360StatusBadge"); sb.textContent=v.status==="active"?"Disponível":statusLabel(v.status); sb.className="v360-badge "+(v.status==="active"?"ok":"");
  const cid=currentCompany.id;
  const [ir,rr,mr]=await Promise.all([
-   SB.from("inspections").select("*").eq("company_id",cid).eq("vehicle_id",id).order("created_at",{ascending:false}),
+   !f360CanOpenScreen("inspections")?{data:[]}:SB.from("inspections").select("*").eq("company_id",cid).eq("vehicle_id",id).order("created_at",{ascending:false}),
    SB.from("refuelings").select("*").eq("company_id",cid).eq("vehicle_id",id).order("created_at",{ascending:false}),
    SB.from("maintenance_records").select("*").eq("company_id",cid).eq("vehicle_id",id).order("created_at",{ascending:false})
  ]);
@@ -1641,13 +1647,13 @@ async function openVehicle360(id){
  }
  let documentUrl="";
  if(v.vehicle_document_path){const ds=await SB.storage.from("vehicle-documents").createSignedUrl(v.vehicle_document_path,3600);documentUrl=ds.data?.signedUrl||""}
- vehicle360Data={v,inspections:ir.data||[],refuelings:rr.data||[],maintenance:mr.data||[],journeys:journeys360||[],photoUrl,gallery360,documentUrl,cardPhotoUrl};
+ vehicle360Data={v,inspections:f360CanOpenScreen("inspections")?(ir.data||[]):[],refuelings:rr.data||[],maintenance:mr.data||[],journeys:journeys360||[],photoUrl,gallery360,documentUrl,cardPhotoUrl};
  showV360Tab("overview",document.querySelector('#v360Tabs button'));
  vehicle360Card.scrollIntoView({behavior:"smooth",block:"start"});
 }
 function closeVehicle360(){vehicle360Card.classList.add("hidden");document.getElementById("vehicles").classList.remove("vehicles-v360-open");screenTitle.textContent="Veículos";vehicle360Data=null;window.scrollTo({top:0,behavior:"smooth"})}
 function editVehicleFrom360(){if(vehicle360Data?.v?.id)editVehicle(vehicle360Data.v.id)}
-function showV360Tab(tab,btn){
+function showV360Tab(tab,btn){if(tab==="inspections"&&!f360CanOpenScreen(tab))return;
  if(f360OperatorRole()&&['maintenance','documents','costs'].includes(tab))return alert('Seu perfil não tem acesso a esta seção.');
  if(!vehicle360Data)return; vehicle360Tab=tab;
  document.querySelectorAll('#v360Tabs button').forEach(b=>b.classList.remove('active')); if(btn)btn.classList.add('active');
@@ -1678,14 +1684,14 @@ function showV360Tab(tab,btn){
    </div>
    <div class="v81-kpis">
     <div><i>◉</i><b>${odo.toLocaleString('pt-BR')} km</b><span>KM atual</span></div>
-    <div><i>▣</i><b>${lastI?dateBR(lastI.created_at):'—'}</b><span>Última vistoria</span></div>
+    <div class="inspectionOnly"><i>▣</i><b>${lastI?dateBR(lastI.created_at):'—'}</b><span>Última vistoria</span></div>
     <div><i>⛽</i><b>${lastR?dateBR(lastR.created_at):'—'}</b><span>Último abastecimento</span></div>
     <div><i>🛠</i><b>${v.next_preventive_date?dateBR(v.next_preventive_date):(v.next_preventive_km?Number(v.next_preventive_km).toLocaleString('pt-BR')+' km':'—')}</b><span>Próxima manutenção</span></div>
     <div><i>◎</i><b>${money(total)}</b><span>Custo total</span></div>
    </div>
    <div class="v81-three">
     <section class="v81-card"><h3>Status do veículo</h3><div class="v81-available">✓ <strong>${v.status==='active'?'Disponível':escapeHtml(statusLabel(v.status))}</strong></div><p>Veículo pronto para operação conforme situação cadastrada.</p></section>
-    <section class="v81-card"><h3>Resumo rápido</h3><div class="v81-lines"><div><span>▣ Vistorias realizadas</span><b>${inspections.length}</b></div><div><span>⛽ Abastecimentos</span><b>${refuelings.length}</b></div><div><span>🛠 Manutenções</span><b>${maintenance.length}</b></div><div><span>◎ Custo total</span><b>${money(total)}</b></div></div></section>
+    <section class="v81-card"><h3>Resumo rápido</h3><div class="v81-lines"><div class="inspectionOnly"><span>▣ Vistorias realizadas</span><b>${inspections.length}</b></div><div><span>⛽ Abastecimentos</span><b>${refuelings.length}</b></div><div><span>🛠 Manutenções</span><b>${maintenance.length}</b></div><div><span>◎ Custo total</span><b>${money(total)}</b></div></div></section>
     <section class="v81-card"><h3>Consumo médio</h3><div class="v81-consumption">⛽ <strong>${avg}</strong></div><p>${refuelings.length?`Calculado com ${refuelings.length} abastecimento(s).`:'Sem dados suficientes de abastecimento.'}</p></section>
    </div>
    <div class="v81-bottom">
@@ -1831,6 +1837,7 @@ function editFuel(id){
  };
  document.body.append(dialog);dialog.showModal();
 }
+
 function renderRefuelings(){
  const rows=filteredRefuelings(),liters=rows.reduce((a,x)=>a+Number(x.liters||0),0),amount=rows.reduce((a,x)=>a+Number(x.total_amount||0),0);
  refCount.textContent=rows.length;refLitersTotal.textContent=liters.toLocaleString('pt-BR',{maximumFractionDigits:2})+' L';refAmountTotal.textContent=money(amount);refAvgPrice.textContent=money(liters>0?amount/liters:0);
@@ -1869,7 +1876,7 @@ async function deleteRefueling(id){
 }
 
 /* ---------- VISTORIAS ---------- */
-async function loadInspections(){
+async function loadInspections(){if(!f360CanOpenScreen("inspections"))return;
  if(!currentCompany)return;
  const cid=currentCompany.id;
 
@@ -2005,7 +2012,7 @@ function inspectionSetDamageChoice(){
 }
 function inspectionPhotoLabel(type,path){const item=inspectionItemPhoto(path);if(item)return "Problema — "+item;return type==="avaria"?"Foto da avaria":String(type||"Foto").replaceAll("_"," ")}
 
-function toggleInspectionForm(show){
+function toggleInspectionForm(show){if(show&&!f360CanOpenScreen("inspections"))return;
  if(show && !["owner","admin","manager","operator"].includes(String(currentMembership?.role||""))){
    return alert("Seu perfil não possui permissão para realizar vistorias.");
  }
@@ -2075,7 +2082,7 @@ function renderInspections(){
  inspectionsEmpty.classList.toggle("hidden",rows.length>0);
 }
 
-async function saveInspection(){
+async function saveInspection(){if(!f360CanOpenScreen("inspections"))return;
  if(!f360CanWriteOperation())return setMsg(inspectionMsg,"Seu perfil não pode realizar vistorias.");
  const vehicle=vehiclesCache.find(v=>v.id===iVehicle.value);
  const odometer=Number(iOdometer.value||0);
@@ -2150,7 +2157,7 @@ async function saveInspection(){
  if(failures.length)alert("Vistoria salva. Algumas fotos não puderam ser enviadas: "+failures.join(", "));
 }
 
-async function viewInspection(id){
+async function viewInspection(id){if(!f360CanOpenScreen("inspections"))return;
  const i=inspectionsCache.find(x=>x.id===id);if(!i)return;
  const {data:photos,error}=await SB.from("inspection_photos").select("*").eq("inspection_id",id).eq("company_id",currentCompany.id);
  if(error)console.warn(error);
@@ -2183,7 +2190,7 @@ async function viewInspection(id){
  inspectionDetail.scrollIntoView({behavior:"smooth",block:"start"});
 }
 
-async function deleteInspection(id){
+async function deleteInspection(id){if(!f360CanOpenScreen("inspections"))return;
  if(!confirm("Excluir esta vistoria? Esta ação remove também as fotos vinculadas."))return;
  const {data:photos}=await SB.from("inspection_photos").select("storage_path").eq("inspection_id",id).eq("company_id",currentCompany.id);
  if(photos?.length){
@@ -2363,13 +2370,14 @@ async function loadR85(){
  const qs=await Promise.all([
   SB.from("vehicles").select("*").eq("company_id",cid),
   SB.from("units").select("*").eq("company_id",cid),
-  SB.from("inspections").select("*").eq("company_id",cid).order("created_at",{ascending:false}),
-  SB.from("inspection_photos").select("*").eq("company_id",cid),
+  !f360CanOpenScreen("inspections")?{data:[]}:SB.from("inspections").select("*").eq("company_id",cid).order("created_at",{ascending:false}),
+  !f360CanOpenScreen("inspections")?{data:[]}:SB.from("inspection_photos").select("*").eq("company_id",cid),
   SB.from("refuelings").select("*").eq("company_id",cid).order("created_at",{ascending:false}),
   SB.from("maintenance_records").select("*").eq("company_id",cid).order("created_at",{ascending:false}),
   SB.from("journeys").select("*").eq("company_id",cid).order("started_at",{ascending:false})
  ]);
  ["vehicles","units","inspections","photos","refuelings","maintenance","journeys"].forEach((k,i)=>r85[k]=qs[i].data||[]);
+ if(!f360CanOpenScreen("inspections")){r85.inspections=[];r85.photos=[]}
  const uids=[...new Set([...r85.inspections.map(x=>x.user_id),...r85.refuelings.map(x=>x.user_id),...r85.maintenance.map(x=>x.created_by)].filter(Boolean))];
  if(uids.length){const p=await SB.from("profiles").select("id,full_name,email,phone").in("id",uids);r85.profiles=p.data||[]}
  r85Vehicle.innerHTML='<option value="">Todos os veículos</option>'+r85.vehicles.map(v=>`<option value="${v.id}">${escapeHtml(v.asset_code||v.prefix||v.plate||v.model||"Veículo")}</option>`).join("");
@@ -2389,7 +2397,7 @@ function renderR85(){
  <div class="r85-kpis"><div><small>VEÍCULOS</small><b>${vs.length}</b></div><div><small>VISTORIAS</small><b>${ins2.length}</b></div><div><small>ABASTECIMENTOS</small><b>${refs2.length}</b></div><div><small>COMBUSTÍVEL</small><b>${r85Money(totalFuel)}</b></div><div><small>MANUTENÇÃO</small><b>${r85Money(totalM)}</b></div></div>
  <div class="r85-section"><h3>Veículos</h3><table class="r85-table"><thead><tr><th>Patrimônio</th><th>Modelo</th><th>Placa</th><th>Unidade</th><th>KM</th><th>Status</th></tr></thead><tbody>${tr(vs,v=>`<tr><td>${escapeHtml(v.asset_code||v.prefix||"—")}</td><td>${escapeHtml([v.make,v.model,v.model_year].filter(Boolean).join(" ")||"—")}</td><td>${escapeHtml(v.plate||"—")}</td><td>${un(v.unit_id)}</td><td>${Number(v.current_odometer||0).toLocaleString("pt-BR")}</td><td>${escapeHtml(v.status)}</td></tr>`,6)}</tbody></table></div>
  <div class="r85-section"><h3>Jornada 360°</h3><table class="r85-table"><thead><tr><th>Veículo</th><th>Jornada</th><th>Equipe / CMT</th><th>Destino / Área</th><th>KM</th><th>Observações</th></tr></thead><tbody>${tr(jrn2,x=>{const ini=x.initial_odometer==null?null:Number(x.initial_odometer),fim=x.final_odometer==null?null:Number(x.final_odometer),rod=(ini!=null&&fim!=null)?fim-ini:null;return `<tr><td>${vn(x.vehicle_id)}</td><td><b>Início:</b> ${v871D(x.started_at)}<br><b>Fim:</b> ${v871D(x.ended_at)}</td><td><b>Equipe:</b> ${escapeHtml(x.team_name||"—")}<br><b>Responsável / CMT:</b> ${escapeHtml(x.commander_name||"—")}<br><b>Entrega:</b> ${escapeHtml(x.delivery_responsible||"—")}</td><td>${escapeHtml(x.operation_area||"—")}</td><td><b>Inicial:</b> ${ini==null?"—":ini.toLocaleString("pt-BR")}<br><b>Final:</b> ${fim==null?"—":fim.toLocaleString("pt-BR")}<br><b>Rodado:</b> ${rod==null?"—":rod.toLocaleString("pt-BR")+" km"}</td><td><b>Saída:</b> ${escapeHtml(x.opening_notes||"—")}<br><b>Encerramento:</b> ${escapeHtml(x.closing_notes||"—")}</td></tr>`},6)}</tbody></table></div>
- <div class="r85-section"><h3>Vistorias</h3><table class="r85-table"><thead><tr><th>Data</th><th>Veículo</th><th>Responsável</th><th>KM</th><th>Combustível</th><th>Avarias / Observações</th></tr></thead><tbody>${tr(ins2,x=>`<tr><td>${r85Date(x.created_at)}</td><td>${vn(x.vehicle_id)}</td><td>${pn(x.user_id)}</td><td>${x.odometer??"—"}</td><td>${escapeHtml(x.fuel_level||"—")}</td><td>${inspectionLines(x.checklist).map(escapeHtml).join("<br>")}<br><b>Possui avarias?</b> ${escapeHtml(inspectionDamageStatus(x.checklist))}<br>${inspectionDamageText(x)?`<b>Descrição:</b> ${escapeHtml(inspectionDamageText(x))}<br>`:""}<b>Outras observações:</b> ${escapeHtml(x.notes||"—")}</td></tr>`,6)}</tbody></table></div>
+${f360CanOpenScreen('inspections')?` <div class="r85-section"><h3>Vistorias</h3><table class="r85-table"><thead><tr><th>Data</th><th>Veículo</th><th>Responsável</th><th>KM</th><th>Combustível</th><th>Avarias / Observações</th></tr></thead><tbody>${tr(ins2,x=>`<tr><td>${r85Date(x.created_at)}</td><td>${vn(x.vehicle_id)}</td><td>${pn(x.user_id)}</td><td>${x.odometer??"—"}</td><td>${escapeHtml(x.fuel_level||"—")}</td><td>${inspectionLines(x.checklist).map(escapeHtml).join("<br>")}<br><b>Possui avarias?</b> ${escapeHtml(inspectionDamageStatus(x.checklist))}<br>${inspectionDamageText(x)?`<b>Descrição:</b> ${escapeHtml(inspectionDamageText(x))}<br>`:""}<b>Outras observações:</b> ${escapeHtml(x.notes||"—")}</td></tr>`,6)}</tbody></table></div>`:''}
  <div class="r85-section"><h3>Abastecimentos</h3><table class="r85-table"><thead><tr><th>Data</th><th>Veículo</th><th>Motorista</th><th>KM</th><th>Litros</th><th>R$/L</th><th>Total</th></tr></thead><tbody>${tr(refs2,x=>`<tr><td>${r85Date(x.created_at)}</td><td>${vn(x.vehicle_id)}</td><td>${escapeHtml(x.driver_name||pn(x.user_id))}</td><td>${x.odometer??"—"}</td><td>${Number(x.liters||0).toLocaleString("pt-BR")}</td><td>${r85Money(x.price_per_liter)}</td><td>${r85Money(x.total_amount)}</td></tr>`,7)}</tbody></table></div>
  <div class="r85-section"><h3>Comprovantes dos abastecimentos</h3><div id="r863FuelAttachments" class="r863-attachments">${refs2.some(x=>x.ticket_path)?'<div class="r863-loading">Carregando comprovantes...</div>':'<div class="r85-empty">Nenhum comprovante anexado no período.</div>'}</div></div>
  <div class="r85-section"><h3>Manutenções</h3><table class="r85-table"><thead><tr><th>Data</th><th>Veículo</th><th>Categoria</th><th>Descrição</th><th>Status</th><th>Fornecedor</th><th>Custo</th></tr></thead><tbody>${tr(mnt2,x=>`<tr><td>${r85Date(x.completed_date||x.scheduled_date||x.created_at)}</td><td>${vn(x.vehicle_id)}</td><td>${escapeHtml(x.category||"—")}</td><td>${escapeHtml(x.description||"—")}</td><td>${escapeHtml(x.status||"—")}</td><td>${escapeHtml(x.supplier||"—")}</td><td>${r85Money(x.cost)}</td></tr>`,7)}</tbody></table></div>
@@ -2733,7 +2741,7 @@ async function v864VehicleReport(){
  ${d.photoUrl?`<h2>Foto principal</h2><img src="${d.photoUrl}">`:""}
  <h2>Galeria Veículo 360°</h2><div class="v864-rpt-photos">${pics||"Nenhuma foto 360 cadastrada."}</div>
  <h2>Documento do veículo</h2>${d.documentUrl?(/\.pdf/i.test(v.vehicle_document_path||"")?`<p>Documento PDF cadastrado: <a href="${d.documentUrl}" target="_blank">abrir documento</a></p>`:`<img src="${d.documentUrl}">`):"<p>Nenhum documento cadastrado.</p>"}
- <h2>Vistorias</h2>${(d.inspections||[]).map(i=>`<div class="v864-rpt-card"><b>${new Date(i.created_at).toLocaleString("pt-BR")}</b> · KM ${i.odometer??"—"}<p>${inspectionLines(i.checklist).map(escapeHtml).join("<br>")}</p><p><b>Possui avarias?</b> ${escapeHtml(inspectionDamageStatus(i.checklist))}</p>${inspectionDamageText(i)?`<p><b>Descrição:</b> ${escapeHtml(inspectionDamageText(i))}</p>`:""}<div class="v864-rpt-photos">${ip.filter(p=>p.inspection_id===i.id&&p.url).map(p=>`<figure><img src="${p.url}"><figcaption>${escapeHtml(inspectionPhotoLabel(p.photo_type,p.storage_path))}</figcaption></figure>`).join("")}</div></div>`).join("")||"<p>Nenhuma vistoria.</p>"}
+${f360CanOpenScreen('inspections')?` <h2>Vistorias</h2>${(d.inspections||[]).map(i=>`<div class="v864-rpt-card"><b>${new Date(i.created_at).toLocaleString("pt-BR")}</b> · KM ${i.odometer??"—"}<p>${inspectionLines(i.checklist).map(escapeHtml).join("<br>")}</p><p><b>Possui avarias?</b> ${escapeHtml(inspectionDamageStatus(i.checklist))}</p>${inspectionDamageText(i)?`<p><b>Descrição:</b> ${escapeHtml(inspectionDamageText(i))}</p>`:""}<div class="v864-rpt-photos">${ip.filter(p=>p.inspection_id===i.id&&p.url).map(p=>`<figure><img src="${p.url}"><figcaption>${escapeHtml(inspectionPhotoLabel(p.photo_type,p.storage_path))}</figcaption></figure>`).join("")}</div></div>`).join("")||"<p>Nenhuma vistoria.</p>"}`:''}
  <h2>Abastecimentos</h2>${refs.map(x=>`<div class="v864-rpt-card">${new Date(x.created_at).toLocaleString("pt-BR")} · KM ${x.odometer} · ${Number(x.liters||0).toLocaleString("pt-BR")} L · ${r85Money(x.total_amount)}${x.ticketUrl?`<br><img src="${x.ticketUrl}">`:""}</div>`).join("")||"<p>Nenhum abastecimento.</p>"}
  <h2>Manutenções</h2>${mnt.map(x=>`<div class="v864-rpt-card">${escapeHtml(x.category||"—")} · ${escapeHtml(x.description||"—")} · ${r85Money(x.cost)}${x.attachUrl?(v863IsImage(x.attachment_path)?`<br><img src="${x.attachUrl}">`:`<br><a href="${x.attachUrl}" target="_blank">Abrir NF/OS anexada</a>`):""}</div>`).join("")||"<p>Nenhuma manutenção.</p>"}
  </div>`;
@@ -2744,49 +2752,28 @@ window.addEventListener("afterprint",()=>document.body.classList.remove("v864-pr
 <div id="v864Report"></div><script id="v87js">
 function v87D(x){return x?new Date(x).toLocaleString("pt-BR"):"—"}
 function v87JourneyPanel(){const a=vehicle360Data?.journeys||[],o=a.find(x=>x.status==="open");return `<div class="v81-panel"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><h3>Jornada 360°</h3>${o?"":'<button class="btn primary" onclick="v87OpenForm()">Abrir jornada</button>'}</div>${o?v87Card(o,true):'<div class="empty">Nenhuma jornada aberta para este veículo.</div>'}<h3 style="margin-top:20px">Histórico de jornadas</h3>${a.filter(x=>x.status!=="open").map(x=>v87Card(x,false)).join("")||'<div class="empty">Nenhuma jornada encerrada.</div>'}</div>`}
-function v87Card(j,open){const km=j.final_odometer==null?null:Number(j.final_odometer)-Number(j.initial_odometer);return `<div class="v87-card ${open?"v87-open":""}"><b>${open?"JORNADA EM ANDAMENTO":"JORNADA ENCERRADA"}</b><div class="v87-grid"><div class="v87-field"><b>Início</b>${v87D(j.started_at)}</div><div class="v87-field"><b>Encerramento</b>${v87D(j.ended_at)}</div><div class="v87-field"><b>KM inicial</b>${j.initial_odometer}</div><div class="v87-field"><b>KM final</b>${j.final_odometer??"—"}</div><div class="v87-field"><b>KM percorrido</b>${km==null?"Em andamento":km.toLocaleString("pt-BR")+" km"}</div><div class="v87-field"><b>Equipe</b>${escapeHtml(j.team_name||"—")}</div><div class="v87-field"><b>Responsável / CMT</b>${escapeHtml(j.commander_name||"—")}</div><div class="v87-field"><b>Área de atuação</b>${escapeHtml(j.operation_area||"—")}</div></div><div class="v87-actions"><button class="btn secondary" onclick="v87Report('${j.id}')">Relatório da jornada</button>${open?`<button class="btn primary" onclick="v87CloseForm('${j.id}')">Encerrar jornada</button>`:""}</div></div>`}
+function v87Card(j,open){const km=j.final_odometer==null?null:Number(j.final_odometer)-Number(j.initial_odometer);return `<div class="v87-card ${open?"v87-open":""}"><b>${open?"JORNADA EM ANDAMENTO":"JORNADA ENCERRADA"}</b><div class="v87-grid"><div class="v87-field"><b>Início</b>${v87D(j.started_at)}</div><div class="v87-field"><b>Encerramento</b>${v87D(j.ended_at)}</div><div class="v87-field"><b>KM inicial</b>${j.initial_odometer}</div><div class="v87-field"><b>KM final</b>${j.final_odometer??"—"}</div><div class="v87-field"><b>KM percorrido</b>${km==null?"Em andamento":km.toLocaleString("pt-BR")+" km"}</div><div class="v87-field"><b>Equipe</b>${escapeHtml(j.team_name||"—")}</div><div class="v87-field"><b>Responsável / CMT</b>${escapeHtml(j.commander_name||"—")}</div><div class="v87-field"><b>Área de atuação</b>${escapeHtml(j.operation_area||"—")}</div></div><div class="v87-actions"><button class="mini" onclick="showJourneyPhotos('${j.id}')">Ver fotos</button><button class="btn secondary" onclick="v87Report('${j.id}')">Relatório da jornada</button>${open?`<button class="btn primary" onclick="v87CloseForm('${j.id}')">Encerrar jornada</button>`:""}</div></div>`}
 function v87Modal(t,b){let m=document.getElementById("v87Modal");if(!m){m=document.createElement("div");m.id="v87Modal";m.className="modal";document.body.appendChild(m)}m.innerHTML=`<div class="modal-card"><div class="modal-head"><h3>${t}</h3><button class="icon-btn" onclick="v87Hide()">✕</button></div>${b}</div>`;m.classList.remove("hidden")}
 function v87Hide(){document.getElementById("v87Modal")?.classList.add("hidden")}
 function v87Now(){return new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16)}
-function v87OpenForm(){if(!f360CanWriteOperation())return alert("Sem permissão para abrir jornada.");const v=vehicle360Data.v;v87Modal("Abrir Jornada 360°",`<div class="v87-form"><div><label>KM inicial</label><input id="j87km" type="number" value="${v.current_odometer||0}"></div><div><label>Data/hora de início</label><input id="j87start" type="datetime-local" value="${v87Now()}"></div><div><label>Nome da equipe</label><input id="j87team"></div><div><label>Responsável / CMT</label><input id="j87cmt"></div><div class="full"><label>Área de atuação</label><input id="j87area"></div><div class="full"><label>Observações da abertura</label><textarea id="j87notes"></textarea></div><button class="btn primary full" onclick="v87SaveOpen()">Abrir jornada</button></div>`)}
-async function v87SaveOpen(){
- if(!f360CanWriteOperation())return alert("Sem permissão para abrir jornada.");
- const v=vehicle360Data?.v;
- const kmEl=document.getElementById("j87km"),startEl=document.getElementById("j87start"),teamEl=document.getElementById("j87team"),cmtEl=document.getElementById("j87cmt"),areaEl=document.getElementById("j87area"),notesEl=document.getElementById("j87notes");
- if(!v||!currentUser?.id)return alert("Não foi possível identificar o veículo ou o usuário. Atualize a página e tente novamente.");
- const km=Number(kmEl?.value),startValue=startEl?.value;
- if(!Number.isFinite(km)||km<0)return alert("Informe um KM inicial válido.");
- if(!startValue)return alert("Informe a data e hora de início.");
- const started=new Date(startValue);if(Number.isNaN(started.getTime()))return alert("Data/hora de início inválida.");
- const btn=document.querySelector('#v87Modal button[onclick="v87SaveOpen()"]');if(btn){btn.disabled=true;btn.textContent="Abrindo jornada..."}
- try{
-  const p={company_id:v.company_id,unit_id:v.unit_id||null,vehicle_id:v.id,opened_by:currentUser.id,initial_odometer:km,started_at:started.toISOString(),team_name:teamEl?.value.trim()||null,commander_name:cmtEl?.value.trim()||null,operation_area:areaEl?.value.trim()||null,opening_notes:notesEl?.value.trim()||null,status:"open"};
-  const {data,error}=await SB.from("journeys").insert(p).select("id").single();
-  if(error)throw error;
-  if(!data?.id)throw new Error("A jornada não foi confirmada pelo servidor.");
-  if(Number(v.current_odometer||0)<km)await SB.from("vehicles").update({current_odometer:km}).eq("id",v.id);
-  v87Hide();await openVehicle360(v.id);showV360Tab("journeys",document.querySelector('#v360Tabs button[onclick*="journeys"]'));
- }catch(e){console.error("Erro ao abrir jornada",e);alert("Não foi possível abrir a jornada: "+(e?.message||"erro desconhecido"));}
- finally{if(btn&&document.body.contains(btn)){btn.disabled=false;btn.textContent="Abrir jornada"}}
+async function v87JourneyForm(id){
+ const vehicle=vehicle360Data?.v;
+ if(!vehicle||!f360CanWriteOperation())return;
+ if(!await f360jLoad()||vehicle.id!==vehicle360Data?.v?.id)return alert("Atualize os dados da jornada e tente novamente.");
+ if(id)f360jClose(id);else f360jNew(vehicle.id);
+ const form=document.querySelector('#v87Modal:not(.hidden) #journeyShots');
+ if(form)form.dataset.returnVehicle=vehicle.id;
 }
-function v87CloseForm(id){if(!f360CanWriteOperation())return alert("Sem permissão para encerrar jornada.");const j=vehicle360Data.journeys.find(x=>x.id===id);v87Modal("Encerrar Jornada 360°",`<div class="v87-form"><div><label>KM final</label><input id="j87final" type="number" min="${j.initial_odometer}" value="${vehicle360Data.v.current_odometer||j.initial_odometer}"></div><div><label>Data/hora de encerramento</label><input id="j87end" type="datetime-local" value="${v87Now()}"></div><div class="full"><label>Responsável pela entrega</label><input id="j87delivery"></div><div class="full"><label>Observações / situação na entrega</label><textarea id="j87close"></textarea></div><button class="btn primary full" onclick="v87SaveClose('${id}')">Confirmar encerramento</button></div>`)}
-async function v87SaveClose(id){
- if(!f360CanWriteOperation())return alert("Sem permissão para encerrar jornada.");
- const j=(vehicle360Data?.journeys||[]).find(x=>x.id===id),finalEl=document.getElementById("j87final"),endEl=document.getElementById("j87end"),deliveryEl=document.getElementById("j87delivery"),closeEl=document.getElementById("j87close");
- if(!j||!currentUser?.id)return alert("Não foi possível identificar a jornada ou o usuário.");
- const km=Number(finalEl?.value),endValue=endEl?.value;
- if(!Number.isFinite(km)||km<Number(j.initial_odometer))return alert("KM final não pode ser menor que o KM inicial.");
- if(!endValue)return alert("Informe a data e hora de encerramento.");const ended=new Date(endValue);if(Number.isNaN(ended.getTime()))return alert("Data/hora de encerramento inválida.");
- try{const {error}=await SB.from("journeys").update({final_odometer:km,ended_at:ended.toISOString(),delivery_responsible:deliveryEl?.value.trim()||null,closing_notes:closeEl?.value.trim()||null,closed_by:currentUser.id,status:"closed"}).eq("id",id);if(error)throw error;await SB.from("vehicles").update({current_odometer:km}).eq("id",j.vehicle_id);v87Hide();await openVehicle360(j.vehicle_id);showV360Tab("journeys",document.querySelector('#v360Tabs button[onclick*="journeys"]'))}catch(e){console.error("Erro ao encerrar jornada",e);alert("Não foi possível encerrar a jornada: "+(e?.message||"erro desconhecido"));}
-}
-async function v87Report(id){const j=vehicle360Data.journeys.find(x=>x.id===id);if(!j)return;if(f360OperatorRole())return f360jPrintData(j,[vehicle360Data.v.asset_code,vehicle360Data.v.plate].filter(Boolean).join(' • '));const end=j.ended_at||new Date().toISOString(),start=j.started_at;const [a,b,c]=await Promise.all([SB.from("inspections").select("*").eq("vehicle_id",j.vehicle_id).gte("created_at",start).lte("created_at",end).order("created_at"),SB.from("refuelings").select("*").eq("vehicle_id",j.vehicle_id).gte("created_at",start).lte("created_at",end).order("created_at"),SB.from("maintenance_records").select("*").eq("vehicle_id",j.vehicle_id).gte("created_at",start).lte("created_at",end).order("created_at")]);const old=vehicle360Data;vehicle360Data={...old,inspections:a.data||[],refuelings:b.data||[],maintenance:c.data||[]};await v864VehicleReport();vehicle360Data=old}
+function v87OpenForm(){return v87JourneyForm()}
+function v87CloseForm(id){return v87JourneyForm(id)}
+async function v87Report(id){const j=vehicle360Data.journeys.find(x=>x.id===id);if(!j)return;if(!f360CanOpenScreen("inspections"))return f360jPrintData(j,[vehicle360Data.v.asset_code,vehicle360Data.v.plate].filter(Boolean).join(' • '));const end=j.ended_at||new Date().toISOString(),start=j.started_at;const [a,b,c]=await Promise.all([SB.from("inspections").select("*").eq("vehicle_id",j.vehicle_id).gte("created_at",start).lte("created_at",end).order("created_at"),SB.from("refuelings").select("*").eq("vehicle_id",j.vehicle_id).gte("created_at",start).lte("created_at",end).order("created_at"),SB.from("maintenance_records").select("*").eq("vehicle_id",j.vehicle_id).gte("created_at",start).lte("created_at",end).order("created_at")]);const old=vehicle360Data;vehicle360Data={...old,inspections:a.data||[],refuelings:b.data||[],maintenance:c.data||[]};await v864VehicleReport();vehicle360Data=old}
 </script><script id="v871js">
 function v871BackVehicles(){try{closeVehicle360()}catch(e){};try{showScreen("vehicles")}catch(e){};window.scrollTo(0,0)}
 function v871AddBack(){if(document.getElementById("v871Back"))return;const title=[...document.querySelectorAll("h1,h2")].find(x=>(x.textContent||"").includes("VTR")||(x.textContent||"").includes("Veículo"));const host=title?.parentElement;if(host){const b=document.createElement("button");b.id="v871Back";b.className="v871-back";b.textContent="← Voltar para Veículos";b.onclick=v871BackVehicles;host.insertBefore(b,host.firstChild)}}
 function v871Modal(t,h){let m=document.getElementById("v871Modal");if(!m){m=document.createElement("div");m.id="v871Modal";m.className="modal";document.body.appendChild(m)}m.innerHTML=`<div class="modal-card" style="max-width:760px"><div class="modal-head"><h3>${t}</h3><button class="icon-btn" onclick="v871ModalClose()">✕</button></div>${h}</div>`;m.classList.remove("hidden")}
 function v871ModalClose(){document.getElementById("v871Modal")?.classList.add("hidden")}
 const v871D=x=>x?new Date(x).toLocaleString("pt-BR"):"—",v871M=x=>Number(x||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
-async function v871Inspection(id){
+async function v871Inspection(id){if(!f360CanOpenScreen("inspections"))return;
  const x=(vehicle360Data.inspections||[]).find(a=>a.id===id);if(!x)return;
  const q=await SB.from("inspection_photos").select("*").eq("inspection_id",id).eq("company_id",currentCompany.id).order("created_at");
  const ph=q.data||[];
@@ -2826,7 +2813,7 @@ const v871Observer=new MutationObserver(()=>{if(document.getElementById("v360Bod
    }
  });
  document.addEventListener("keydown",function(e){
-   if(e.key==="Escape"){
+   if(e.key==="Escape"&&!document.getElementById("v87Modal")?.inert){
      ["v87Modal","v871Modal"].forEach(id=>document.getElementById(id)?.classList.add("hidden"));
      sync();
    }
@@ -3252,7 +3239,7 @@ window.addEventListener("load",()=>{if(currentUser?.id)v88Init()});
 <script src="/pix-payments.js"></script>
 <script src="/financeiro-matriz.js"></script>
 <script src="/relatorio-financeiro-matriz.js"></script>
-<script src="/relatorios-por-aba.js"></script>
-<script src="/jornadas-menu.js"></script>
+<script src="/relatorios-por-aba.js?v=fotos1"></script>
+<script src="/jornadas-menu.js?v=fotos1"></script>
 <script src="/auditoria.js"></script>
 </body></html>
