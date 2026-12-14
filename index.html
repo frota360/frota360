@@ -1865,10 +1865,50 @@ async function saveRefueling(){
  if(od>Number(v.current_odometer||0))await SB.from('vehicles').update({current_odometer:od}).eq('id',v.id).eq('company_id',currentCompany.id);
  saveRefuelingBtn.disabled=false;saveRefuelingBtn.textContent='Salvar abastecimento';toggleRefuelingForm(false);await loadRefuelings();await renderDashboard();
 }
+let fuelDetailRequest=0;
+async function printFuelDetail(){
+ const detail=refuelingDetail;
+ const r=refuelingsCache.find(x=>x.id===detail.dataset.record&&x.company_id===currentCompany?.id);
+ if(!r||detail.classList.contains('hidden'))return alert('Abra novamente o abastecimento.');
+ const win=window.open('','_blank');
+ if(!win)return alert('Permita a abertura de janelas para imprimir.');
+ const copy=detail.cloneNode(true);
+ copy.querySelector('.fuelActions')?.remove();
+ const doc=win.document;
+ doc.open();
+ doc.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Frota360 - Abastecimento individual</title>
+ <style>
+ @page{size:A4 portrait;margin:10mm}
+ *{box-sizing:border-box}body{max-width:190mm;margin:0 auto;color:#162d43;font:10pt/1.3 Arial,sans-serif;overflow-wrap:anywhere}
+ header,.toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2mm}
+ header{border-bottom:2px solid #146d87;padding-bottom:2mm;margin-bottom:3mm;font-weight:bold}
+ header b{color:#146d87;font-size:14pt}h3{font-size:15pt}h4{margin:3mm 0 1mm;break-after:avoid}
+ .muted,span{color:#47586c}span{display:block;font-size:9pt}
+ .detail-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2mm 4mm;margin-top:3mm}
+ .detail-cell{border-top:1px solid #cad6df;padding-top:1.5mm;break-inside:avoid}
+ .detail-cell:first-child{grid-column:span 2}.notice{white-space:pre-wrap}
+ img{display:block;max-width:100%;max-height:155mm;object-fit:contain;margin:0 auto;break-inside:avoid}
+ @media screen{body{padding:4mm}button{padding:8px 16px;margin:0 0 12px}}
+ @media print{button{display:none}}
+ </style></head><body><button disabled onclick="window.print()">Imprimir</button><header><b>Frota360</b>${escapeHtml(currentCompany.name||'')}</header><main></main></body></html>`);
+ doc.close();
+ doc.querySelector('main').append(copy);
+ const img=copy.querySelector('img');
+ if(img){
+  try{await img.decode()}catch{img.replaceWith('Não foi possível carregar o comprovante.')}
+ }
+ if(win.closed)return;
+ doc.querySelector('button').disabled=false;
+ win.focus();win.print();
+}
 async function viewRefueling(id){
- const r=refuelingsCache.find(x=>x.id===id);if(!r)return;let ticket='';
- if(r.ticket_path){const {data}=await SB.storage.from('fuel-tickets').createSignedUrl(r.ticket_path,600);if(data?.signedUrl)ticket=`<img class="ref-ticket-detail" src="${data.signedUrl}" alt="Ticket do abastecimento">`}
- refuelingDetail.innerHTML=`<div class="toolbar"><div><h3 style="margin:0">Detalhes do abastecimento</h3><div class="muted">${new Date(r.created_at).toLocaleString('pt-BR')}</div></div><button class="mini" onclick="refuelingDetail.classList.add('hidden')">Fechar</button></div><div class="detail-grid"><div class="detail-cell"><span>Veículo</span><b>${escapeHtml(refVehicleLabel(r.vehicle_id))}</b></div><div class="detail-cell"><span>KM</span><b>${Number(r.odometer||0).toLocaleString('pt-BR')} km</b></div><div class="detail-cell"><span>Valor/L</span><b>${money(r.price_per_liter)}</b></div><div class="detail-cell"><span>Quantidade</span><b>${Number(r.liters||0).toLocaleString('pt-BR')} L</b></div><div class="detail-cell"><span>Valor total</span><b>${money(r.total_amount)}</b></div><div class="detail-cell"><span>Motorista</span><b>${escapeHtml(r.driver_name||'—')}</b></div><div class="detail-cell"><span>Matrícula</span><b>${escapeHtml(r.employee_code||'—')}</b></div><div class="detail-cell"><span>Cargo / graduação</span><b>${escapeHtml(r.job_title||'—')}</b></div></div>${r.notes?`<h4>Observações</h4><div class="notice">${escapeHtml(r.notes)}</div>`:''}<h4>Ticket / comprovante</h4>${ticket||'<div class="muted">Nenhum ticket anexado.</div>'}`;
+ const request=++fuelDetailRequest;
+ refuelingDetail.classList.add('hidden');
+ const r=refuelingsCache.find(x=>x.id===id);if(!r||r.company_id!==currentCompany?.id)return;let ticket='';
+ if(r.ticket_path){ticket='<div class="muted">Não foi possível carregar o comprovante.</div>';const {data}=await SB.storage.from('fuel-tickets').createSignedUrl(r.ticket_path,600).catch(()=>({}));if(data?.signedUrl)ticket=`<img class="ref-ticket-detail" src="${data.signedUrl}" alt="Ticket do abastecimento">`}
+ if(request!==fuelDetailRequest||currentCompany?.id!==r.company_id)return;
+ refuelingDetail.dataset.record=r.id;
+ refuelingDetail.innerHTML=`<div class="toolbar"><div><h3 style="margin:0">Detalhes do abastecimento</h3><div class="muted">${new Date(r.created_at).toLocaleString('pt-BR')}</div></div><div class="fuelActions row-actions"><button type="button" class="mini" onclick="printFuelDetail()">Imprimir</button><button class="mini" onclick="refuelingDetail.classList.add('hidden')">Fechar</button></div></div><div class="detail-grid"><div class="detail-cell"><span>Veículo</span><b>${escapeHtml(refVehicleLabel(r.vehicle_id))}</b></div><div class="detail-cell"><span>KM</span><b>${Number(r.odometer||0).toLocaleString('pt-BR')} km</b></div><div class="detail-cell"><span>Valor/L</span><b>${money(r.price_per_liter)}</b></div><div class="detail-cell"><span>Quantidade</span><b>${Number(r.liters||0).toLocaleString('pt-BR')} L</b></div><div class="detail-cell"><span>Valor total</span><b>${money(r.total_amount)}</b></div><div class="detail-cell"><span>Motorista</span><b>${escapeHtml(r.driver_name||'—')}</b></div><div class="detail-cell"><span>Matrícula</span><b>${escapeHtml(r.employee_code||'—')}</b></div><div class="detail-cell"><span>Cargo / graduação</span><b>${escapeHtml(r.job_title||'—')}</b></div></div>${r.notes?`<h4>Observações</h4><div class="notice">${escapeHtml(r.notes)}</div>`:''}<h4>Ticket / comprovante</h4>${ticket||'<div class="muted">Nenhum ticket anexado.</div>'}`;
  refuelingDetail.classList.remove('hidden');refuelingDetail.scrollIntoView({behavior:'smooth',block:'start'});
 }
 async function deleteRefueling(id){
