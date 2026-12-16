@@ -219,12 +219,12 @@ async function attachmentSections(type,d,ctx,rows,vehicle){
   const cards=await withConcurrency(photos,async x=>{const url=await signed('inspection-photos',x.storage_path);if(!url)return '';const i=byIns.get(x.inspection_id);return imageCard(url,inspectionPhotoLabel(x.photo_type,x.storage_path),`${i?dateTime(i.created_at):''} • ${i?vehicle(i.vehicle_id):''}`)});
   parts.push(section('Fotos das vistorias e avarias',cards.length?`<div class="photo-grid">${cards.join('')}</div>`:'<p>Fotos não disponíveis para este usuário.</p>'));
  }
- const tickets=rows.refuelings.filter(x=>x.ticket_path);
+ const tickets=expandAttachments(rows.refuelings,'ticket_path');
  if(tickets.length){
-  const cards=await withConcurrency(tickets,async x=>{const url=await signed('fuel-tickets',x.ticket_path);return url?imageCard(url,'Ticket '+(rows.refuelings.indexOf(x)+1),`${dateTime(x.created_at)} • ${vehicle(x.vehicle_id)} • ${brl(x.total_amount)}`):''});
+  const cards=await withConcurrency(tickets,async x=>{const url=await signed('fuel-tickets',x.ticket_path);return url?imageCard(url,'Ticket '+(x.recordIndex+'.'+x.fileIndex),`${dateTime(x.created_at)} • ${vehicle(x.vehicle_id)} • ${brl(x.total_amount)}`):''});
   parts.push(section('Comprovantes de abastecimento',cards.length?`<div class="photo-grid fuel-grid">${cards.join('')}</div>`:'<p>Comprovantes indisponíveis.</p>'));
  }
- const maint=rows.maintenance.filter(x=>x.attachment_path);
+ const maint=expandAttachments(rows.maintenance,'attachment_path');
  if(maint.length){
   const cards=await withConcurrency(maint,async x=>{
    const url=await signed('maintenance-files',x.attachment_path);if(!url)return '';
@@ -239,7 +239,7 @@ async function attachmentSections(type,d,ctx,rows,vehicle){
  }
  if(['vehicles','documents','consolidated'].includes(type)&&(d.gallery.length||rows.vehicles.some(v=>v.vehicle_photo_path))){
   const ids=new Set(rows.vehicles.map(v=>v.id));
-  const gallery=d.gallery.filter(x=>ids.has(x.vehicle_id));
+  const gallery=expandAttachments(d.gallery,'storage_path').filter(x=>ids.has(x.vehicle_id));
   const mainPhotos=rows.vehicles.filter(v=>v.vehicle_photo_path);
   const [galleryCards,mainCards]=await Promise.all([
    withConcurrency(gallery,async x=>{const url=await signed('vehicle-gallery',x.storage_path);return url?imageCard(url,`Veículo 360° — ${x.photo_type||'Foto'}`,vehicle(x.vehicle_id)):''}),

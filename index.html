@@ -462,6 +462,10 @@ body.v872-modal-open{overflow:hidden!important}
 body:not(.canViewInspections) :is(.metric-card.inspection,[data-screen="inspections"],#inspections,.inspectionOnly,#v360Tabs button[onclick*="inspections"]){display:none!important}
 #journeyShots .mini{min-height:36px}
 #v87Modal button:disabled{opacity:.5;cursor:not-allowed}
+</style><style>
+.ticketPreviews,.ticketSet{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+.ticketPreviews img{display:block;width:100px;height:92px;object-fit:contain;margin-bottom:4px}
+.ticketSet a{max-width:100%}.ticketSet.multi a{width:min(280px,47%)}.ticketSet img{width:100%;object-fit:contain}
 </style></head>
 <body>
 
@@ -809,12 +813,12 @@ body:not(.canViewInspections) :is(.metric-card.inspection,[data-screen="inspecti
     <h3 style="margin-top:20px">Fotos da vistoria</h3>
     <p class="muted">As fotos ficam armazenadas de forma privada e vinculadas à empresa e à vistoria.</p>
     <div class="photo-grid">
-      <div class="photo-box"><label>Dianteira</label><input id="pFront" type="file" accept="image/*" capture="environment"></div>
-      <div class="photo-box"><label>Traseira</label><input id="pRear" type="file" accept="image/*" capture="environment"></div>
-      <div class="photo-box"><label>Lateral direita</label><input id="pRight" type="file" accept="image/*" capture="environment"></div>
-      <div class="photo-box"><label>Lateral esquerda</label><input id="pLeft" type="file" accept="image/*" capture="environment"></div>
-      <div class="photo-box"><label>Painel / odômetro</label><input id="pDashboard" type="file" accept="image/*" capture="environment"></div>
-      <div class="photo-box"><label>Porta-malas / itens</label><input id="pTrunk" type="file" accept="image/*" capture="environment"></div>
+      <div class="photo-box"><label>Dianteira</label><input id="pFront" type="file" accept="image/*" multiple></div>
+      <div class="photo-box"><label>Traseira</label><input id="pRear" type="file" accept="image/*" multiple></div>
+      <div class="photo-box"><label>Lateral direita</label><input id="pRight" type="file" accept="image/*" multiple></div>
+      <div class="photo-box"><label>Lateral esquerda</label><input id="pLeft" type="file" accept="image/*" multiple></div>
+      <div class="photo-box"><label>Painel / odômetro</label><input id="pDashboard" type="file" accept="image/*" multiple></div>
+      <div class="photo-box"><label>Porta-malas / itens</label><input id="pTrunk" type="file" accept="image/*" multiple></div>
     </div>
 
     <div class="full" style="margin-top:16px">
@@ -875,14 +879,13 @@ body:not(.canViewInspections) :is(.metric-card.inspection,[data-screen="inspecti
       <div><label>Saldo atual (opcional)</label><input id="rBalance" inputmode="decimal" placeholder="Ex.: 500,00"></div>
       <div class="full"><label>Observações</label><input id="rNotes" placeholder="Informações adicionais..."></div>
     </div>
-    <div class="ticket-area">
-      <div><h3>Ticket / comprovante <span class="optional">(opcional)</span></h3><p class="muted">Use a câmera do celular ou escolha uma imagem da galeria.</p></div>
+    <div class="ticket-area" id="fuelTicketArea">
+      <h3>Comprovantes e notas fiscais (opcional)</h3>
+      <p class="muted">Tire as fotos uma por vez ou selecione várias imagens na galeria.</p>
       <div class="ticket-actions">
-        <label class="ticket-btn">📷 Tirar foto<input id="rTicketCamera" type="file" accept="image/*" capture="environment" onchange="ticketSelected(this)"></label>
-        <label class="ticket-btn">🖼️ Escolher da galeria<input id="rTicketGallery" type="file" accept="image/*" onchange="ticketSelected(this)"></label>
-        <button id="rTicketRemove" class="mini hidden" type="button" onclick="clearTicket()">Remover</button>
-      </div>
-      <img id="rTicketPreview" class="ticket-preview hidden" alt="Prévia do ticket">
+       <label class="ticket-btn">Tirar foto<input type="file" accept="image/*" capture="environment"></label>
+       <label class="ticket-btn">Adicionar imagens<input type="file" accept="image/*" multiple></label>
+      </div><div class="ticketPreviews"></div>
     </div>
     <div id="refuelingMsg" class="msg"></div>
     <div class="form-actions"><button class="mini" onclick="toggleRefuelingForm(false)">Cancelar</button><button id="saveRefuelingBtn" class="btn primary btn-auto" onclick="saveRefueling()">Salvar abastecimento</button></div>
@@ -1032,7 +1035,7 @@ let currentUser=null,currentProfile=null,currentCompany=null,currentMembership=n
 let f360Memberships=[];
 let unitsCache=[],vehiclesCache=[];
 let inspectionsCache=[],inspectionPhotosCache=[];
-let refuelingsCache=[],selectedTicketFile=null;
+let refuelingsCache=[];
 function showRegister(){loginBox.classList.add("hidden");registerBox.classList.remove("hidden")}
 function showLogin(){registerBox.classList.add("hidden");loginBox.classList.remove("hidden")}
 function setMsg(el,t){el.textContent=t}
@@ -1676,7 +1679,7 @@ function showV360Tab(tab,btn){if(tab==="inspections"&&!f360CanOpenScreen(tab))re
    <div class="v81-profile">
     <div class="v81-media">
       <div class="v81-main-photo">${photo?`<img src="${photo}" alt="Foto principal do veículo"><span class="v81-photo-btn" onclick="v861OpenViewer(0)" style="cursor:pointer">Ver todas as fotos</span>`:`<div class="v360-photo-empty">Veículo sem foto cadastrada</div>`}</div>
-      ${(vehicle360Data.gallery360||[]).length?`<div class="v81-thumbs">${vehicle360Data.gallery360.slice(0,8).map((g,i)=>`<img src="${g.url}" alt="${escapeHtml(v861Label(g.photo_type))}" onclick="v861OpenViewer(${i})">`).join("")}</div>`:(photo?`<div class="v81-thumbs"><img src="${photo}" alt=""></div>`:"")}
+      ${(vehicle360Data.gallery360||[]).length?`<div class="v81-thumbs">${vehicle360Data.gallery360.map((g,i)=>`<img src="${g.url}" alt="${escapeHtml(v861Label(g.photo_type))}" onclick="v861OpenViewer(${i})">`).join("")}</div>`:(photo?`<div class="v81-thumbs"><img src="${photo}" alt=""></div>`:"")}
     </div>
     <div class="v81-specs">
       ${[['Patrimônio',v.asset_code||'—'],['Placa',v.plate||'—'],['Marca / Modelo',[v.make,v.model].filter(Boolean).join(' ')||'—'],['Ano',v.model_year||'—'],['Combustível',v.fuel_type||'—'],['Unidade',unitName(v.unit_id)],['KM atual',odo.toLocaleString('pt-BR')+' km'],['Status',v.status==='active'?'Disponível':statusLabel(v.status)]].map(x=>`<div><span>${x[0]}</span><b>${escapeHtml(String(x[1]))}</b></div>`).join('')}
@@ -1749,12 +1752,69 @@ function toggleRefuelingForm(show){
  refuelingFormCard.classList.toggle('hidden',!show);
  if(show){rVehicle.value='';rUnit.value='';rDriver.value='';rEmployee.value='';rJob.value='';rOdometer.value='';rPrice.value='';rLiters.value='';rTotal.value=money(0);rBalance.value='';rNotes.value='';refuelingMsg.textContent='';clearTicket();}
 }
-function ticketSelected(input){
- const file=input.files?.[0]; if(!file)return; selectedTicketFile=file;
- const other=input.id==='rTicketCamera'?rTicketGallery:rTicketCamera; other.value='';
- const url=URL.createObjectURL(file); rTicketPreview.src=url;rTicketPreview.classList.remove('hidden');rTicketRemove.classList.remove('hidden');
+// Single files retain the original path. Multiple files use a JSON array in the same text field.
+function attachmentPaths(raw){
+ if(!raw)return [];
+ if(!raw.startsWith('['))return [raw];
+ try{return JSON.parse(raw).filter(p=>typeof p==='string'&&p.startsWith(currentCompany.id+'/'))}catch{return []}
 }
-function clearTicket(){selectedTicketFile=null;rTicketCamera.value='';rTicketGallery.value='';rTicketPreview.src='';rTicketPreview.classList.add('hidden');rTicketRemove.classList.add('hidden')}
+function packAttachments(paths){return paths.length>1?JSON.stringify(paths):paths[0]||null}
+function expandAttachments(rows,key){
+ return rows.flatMap((row,index)=>attachmentPaths(row[key]).map((path,n)=>({...row,[key]:path,recordIndex:index+1,fileIndex:n+1})));
+}
+async function uploadAttachments(files,bucket,folder){
+ const paths=[],storage=SB.storage.from(bucket);
+ try{
+  for(const file of files){
+   const ext=file.name.split('.').pop().toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
+   const path=folder+'/'+crypto.randomUUID()+'.'+ext;
+   const result=await storage.upload(path,file,{upsert:false,contentType:file.type||undefined});
+   if(result.error)throw result.error;
+   paths.push(path);
+  }
+  return paths;
+ }catch(e){
+  if(paths.length)await storage.remove(paths).catch(()=>{});
+  throw e;
+ }
+}
+function sendTickets(files,cid){return uploadAttachments(files,'fuel-tickets',cid+'/refuelings/'+crypto.randomUUID())}
+async function attachmentImages(bucket,raw){
+ const parts=await Promise.all(attachmentPaths(raw).map(async(path,i)=>{
+  const {data}=await SB.storage.from(bucket).createSignedUrl(path,3600).catch(()=>({}));
+  if(!data?.signedUrl)return '<span>Anexo '+(i+1)+' indisponível</span>';
+  const url=escapeHtml(data.signedUrl);
+  return /\.pdf$/i.test(path)?`<a href="${url}" target="_blank" rel="noopener">Abrir PDF ${i+1}</a>`:`<a href="${url}" target="_blank" rel="noopener"><img class="ref-ticket-detail" src="${url}" alt="Comprovante ${i+1}"></a>`;
+ }));
+ return parts.length?`<div class="ticketSet ${parts.length>1?'multi':''}">${parts.join('')}</div>`:'';
+}
+function ticketPicker(root){
+ const files=[],preview=root.querySelector('.ticketPreviews');
+ function render(){
+  preview.querySelectorAll('img').forEach(i=>URL.revokeObjectURL(i.src));
+  preview.replaceChildren();
+  files.forEach((file,i)=>{
+   const item=document.createElement('div'),image=new Image(),button=document.createElement('button');
+   image.src=URL.createObjectURL(file);image.alt='Anexo '+(i+1);
+   button.type='button';button.className='mini';button.textContent='Remover '+(i+1);
+   button.onclick=()=>{files.splice(i,1);render()};
+   item.append(image,button);preview.append(item);
+  });
+ }
+ root.querySelectorAll('input').forEach(input=>input.onchange=()=>{
+  for(const file of input.files){
+   if(file.type&&!file.type.startsWith('image/')){alert('Escolha uma imagem.');continue}
+   files.push(file);
+  }
+  input.value='';render();
+ });
+ return {files,clear(){files.length=0;render()}};
+}
+let fuelPicker;
+function clearTicket(){
+ if(!fuelPicker)fuelPicker=ticketPicker(document.getElementById('fuelTicketArea'));
+ fuelPicker.clear();
+}
 function filteredRefuelings(){
  const q=(refSearch.value||'').trim().toLowerCase(),vf=refVehicleFilter.value||'',df=refDateFrom.value||'',dt=refDateTo.value||'';
  return refuelingsCache.filter(r=>{const hay=`${refVehicleLabel(r.vehicle_id)} ${r.driver_name||''} ${r.employee_code||''} ${r.job_title||''}`.toLowerCase();const d=String(r.created_at||'').slice(0,10);return(!q||hay.includes(q))&&(!vf||r.vehicle_id===vf)&&(!df||d>=df)&&(!dt||d<=dt)});
@@ -1775,9 +1835,15 @@ function editFuel(id){
  if(!r)return;
  const dialog=document.createElement('dialog');
  dialog.style.cssText='width:min(520px,94vw);max-height:90dvh;overflow:auto;border:0;border-radius:16px;padding:20px;background:white;color:#17324b';
- dialog.innerHTML='<form><h3>Editar abastecimento</h3><p></p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:10px"></div><p><strong></strong></p><small>O comprovante e o autor serão mantidos. A quilometragem editada vale apenas para este registro.</small><p role="status"></p><div class="row-actions"><button type="button" class="mini">Cancelar</button><button type="submit" class="primary">Salvar alterações</button></div></form>';
+ dialog.innerHTML='<form><h3>Editar abastecimento</h3><p></p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:10px"></div><p><strong></strong></p><small>Os anexos anteriores e o autor serão mantidos. A quilometragem editada vale apenas para este registro.</small><p role="status"></p><div class="row-actions"><button type="button" class="mini">Cancelar</button><button type="submit" class="primary">Salvar alterações</button></div></form>';
  const form=dialog.firstChild, box=form.querySelector('div'), msg=form.querySelector('[role=status]'), save=form.querySelector('[type=submit]');
  form.querySelector('p').textContent=refVehicleLabel(r.vehicle_id)+' • '+new Date(r.created_at).toLocaleString('pt-BR');
+ const extra=document.getElementById('fuelTicketArea').cloneNode(true);
+ extra.removeAttribute('id');extra.querySelector('.ticketPreviews').replaceChildren();
+ extra.querySelector('h3').textContent='Adicionar comprovantes ou notas fiscais';
+ form.querySelector('small').before(extra);
+ const picker=ticketPicker(extra);
+ dialog.addEventListener('close',()=>picker.clear());
  const fields={}, initial={};
  for(const [key,label] of Object.entries({driver_name:'Motorista',employee_code:'Matrícula',job_title:'Cargo / graduação',odometer:'Hodômetro (km)',price_per_liter:'Valor do litro (R$)',liters:'Quantidade (L)',account_balance:'Saldo (R$)',notes:'Observações'})){
   const wrap=document.createElement('label'), el=document.createElement(key==='notes'?'textarea':'input');
@@ -1816,12 +1882,13 @@ function editFuel(id){
    if(!(num('liters')>0&&num('price_per_liter')>0&&total()>0&&Number.isFinite(total())))return msg.textContent='Confira a quantidade e o preço por litro.';
    patch.price_per_liter=num('price_per_liter');patch.total_amount=total();
   }
-  if(!Object.keys(patch).length)return dialog.close();
+  if(!picker.files.length&&!Object.keys(patch).length)return dialog.close();
   for(const el of form.elements)el.disabled=true;
   msg.textContent='Salvando…';
   try{
    const member=await SB.from('company_members').select('role').eq('company_id',cid).eq('user_id',uid).eq('status','active').single();
    if(!['admin','owner'].includes(member.data?.role)||!canEditFuel()||currentCompany.id!==cid||currentUser.id!==uid)throw Error('Não foi possível confirmar a permissão de administrador.');
+   if(picker.files.length)patch.ticket_path=packAttachments([...attachmentPaths(r.ticket_path),...await sendTickets([...picker.files],cid)]);
    let query=SB.from('refuelings').update(patch).eq('company_id',cid).eq('id',id);
    for(const k of Object.keys(patch))query=r[k]==null?query.is(k,null):query.eq(k,r[k]);
    const result=await query.select('id').single();
@@ -1853,15 +1920,22 @@ async function saveRefueling(){
  if(od<Number(v.current_odometer||0))return setMsg(refuelingMsg,`O hodômetro não pode ser menor que o atual (${Number(v.current_odometer||0).toLocaleString('pt-BR')} km).`);
  if(price<=0)return setMsg(refuelingMsg,'Informe o valor do litro.'); if(liters<=0)return setMsg(refuelingMsg,'Informe a quantidade abastecida em litros.');
  saveRefuelingBtn.disabled=true;saveRefuelingBtn.textContent='Salvando...';setMsg(refuelingMsg,'Registrando abastecimento...');
- let ticketPath=null;
- if(selectedTicketFile){
-  const ext=(selectedTicketFile.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg'; ticketPath=`${currentCompany.id}/refuelings/${crypto.randomUUID()}/${Date.now()}.${ext}`;
-  const up=await SB.storage.from('fuel-tickets').upload(ticketPath,selectedTicketFile,{upsert:false,contentType:selectedTicketFile.type||undefined});
-  if(up.error){saveRefuelingBtn.disabled=false;saveRefuelingBtn.textContent='Salvar abastecimento';return setMsg(refuelingMsg,'Não foi possível enviar o ticket: '+up.error.message)}
- }
- const payload={company_id:currentCompany.id,unit_id:v.unit_id||null,vehicle_id:v.id,user_id:currentUser.id,driver_name:rDriver.value.trim()||null,employee_code:rEmployee.value.trim()||null,job_title:rJob.value.trim()||null,odometer:od,price_per_liter:price,total_amount:Number(total.toFixed(2)),account_balance:rBalance.value.trim()?balance:null,ticket_path:ticketPath,notes:rNotes.value.trim()||null};
+ const cid=currentCompany.id;
+ let uploaded=[];
+ refuelingFormCard.inert=true;
+ try{
+ const payload={company_id:currentCompany.id,unit_id:v.unit_id||null,vehicle_id:v.id,user_id:currentUser.id,driver_name:rDriver.value.trim()||null,employee_code:rEmployee.value.trim()||null,job_title:rJob.value.trim()||null,odometer:od,price_per_liter:price,total_amount:Number(total.toFixed(2)),account_balance:rBalance.value.trim()?balance:null,ticket_path:null,notes:rNotes.value.trim()||null};
+ uploaded=await sendTickets([...fuelPicker.files],cid);
+ if(currentCompany?.id!==cid||currentUser?.id!==payload.user_id)throw Error('Sessão alterada.');
+ payload.ticket_path=packAttachments(uploaded);
  const {error}=await SB.from('refuelings').insert(payload);
- if(error){if(ticketPath)await SB.storage.from('fuel-tickets').remove([ticketPath]);saveRefuelingBtn.disabled=false;saveRefuelingBtn.textContent='Salvar abastecimento';return setMsg(refuelingMsg,'Erro: '+error.message)}
+ if(error){
+  if(uploaded.length&&error.code)await SB.storage.from('fuel-tickets').remove(uploaded).catch(()=>{});
+  throw error;
+ }
+ clearTicket();
+ }catch(err){return setMsg(refuelingMsg,'Não foi possível confirmar o abastecimento. '+err.message)}
+ finally{refuelingFormCard.inert=false;saveRefuelingBtn.disabled=false;saveRefuelingBtn.textContent='Salvar abastecimento'}
  if(od>Number(v.current_odometer||0))await SB.from('vehicles').update({current_odometer:od}).eq('id',v.id).eq('company_id',currentCompany.id);
  saveRefuelingBtn.disabled=false;saveRefuelingBtn.textContent='Salvar abastecimento';toggleRefuelingForm(false);await loadRefuelings();await renderDashboard();
 }
@@ -1888,15 +1962,18 @@ async function printFuelDetail(){
  .detail-cell{border-top:1px solid #cad6df;padding-top:1.5mm;break-inside:avoid}
  .detail-cell:first-child{grid-column:span 2}.notice{white-space:pre-wrap}
  img{display:block;max-width:100%;max-height:155mm;object-fit:contain;margin:0 auto;break-inside:avoid}
+ .ticketSet.multi{display:grid;grid-template-columns:1fr 1fr;gap:3mm}
+ .ticketSet a{display:block;min-width:0;break-inside:avoid}
+ .ticketSet.multi img{max-height:145mm}
+ .ticketSet.multi:has(a:nth-child(3)) img{max-height:72mm}
  @media screen{body{padding:4mm}button{padding:8px 16px;margin:0 0 12px}}
  @media print{button{display:none}}
  </style></head><body><button disabled onclick="window.print()">Imprimir</button><header><b>Frota360</b>${escapeHtml(currentCompany.name||'')}</header><main></main></body></html>`);
  doc.close();
  doc.querySelector('main').append(copy);
- const img=copy.querySelector('img');
- if(img){
+ await Promise.all([...copy.querySelectorAll('img')].map(async img=>{
   try{await img.decode()}catch{img.replaceWith('Não foi possível carregar o comprovante.')}
- }
+ }));
  if(win.closed)return;
  doc.querySelector('button').disabled=false;
  win.focus();win.print();
@@ -1905,14 +1982,14 @@ async function viewRefueling(id){
  const request=++fuelDetailRequest;
  refuelingDetail.classList.add('hidden');
  const r=refuelingsCache.find(x=>x.id===id);if(!r||r.company_id!==currentCompany?.id)return;let ticket='';
- if(r.ticket_path){ticket='<div class="muted">Não foi possível carregar o comprovante.</div>';const {data}=await SB.storage.from('fuel-tickets').createSignedUrl(r.ticket_path,600).catch(()=>({}));if(data?.signedUrl)ticket=`<img class="ref-ticket-detail" src="${data.signedUrl}" alt="Ticket do abastecimento">`}
+ ticket=await attachmentImages('fuel-tickets',r.ticket_path);
  if(request!==fuelDetailRequest||currentCompany?.id!==r.company_id)return;
  refuelingDetail.dataset.record=r.id;
- refuelingDetail.innerHTML=`<div class="toolbar"><div><h3 style="margin:0">Detalhes do abastecimento</h3><div class="muted">${new Date(r.created_at).toLocaleString('pt-BR')}</div></div><div class="fuelActions row-actions"><button type="button" class="mini" onclick="printFuelDetail()">Imprimir</button><button class="mini" onclick="refuelingDetail.classList.add('hidden')">Fechar</button></div></div><div class="detail-grid"><div class="detail-cell"><span>Veículo</span><b>${escapeHtml(refVehicleLabel(r.vehicle_id))}</b></div><div class="detail-cell"><span>KM</span><b>${Number(r.odometer||0).toLocaleString('pt-BR')} km</b></div><div class="detail-cell"><span>Valor/L</span><b>${money(r.price_per_liter)}</b></div><div class="detail-cell"><span>Quantidade</span><b>${Number(r.liters||0).toLocaleString('pt-BR')} L</b></div><div class="detail-cell"><span>Valor total</span><b>${money(r.total_amount)}</b></div><div class="detail-cell"><span>Motorista</span><b>${escapeHtml(r.driver_name||'—')}</b></div><div class="detail-cell"><span>Matrícula</span><b>${escapeHtml(r.employee_code||'—')}</b></div><div class="detail-cell"><span>Cargo / graduação</span><b>${escapeHtml(r.job_title||'—')}</b></div></div>${r.notes?`<h4>Observações</h4><div class="notice">${escapeHtml(r.notes)}</div>`:''}<h4>Ticket / comprovante</h4>${ticket||'<div class="muted">Nenhum ticket anexado.</div>'}`;
+ refuelingDetail.innerHTML=`<div class="toolbar"><div><h3 style="margin:0">Detalhes do abastecimento</h3><div class="muted">${new Date(r.created_at).toLocaleString('pt-BR')}</div></div><div class="fuelActions row-actions"><button type="button" class="mini" onclick="printFuelDetail()">Imprimir</button><button class="mini" onclick="refuelingDetail.classList.add('hidden')">Fechar</button></div></div><div class="detail-grid"><div class="detail-cell"><span>Veículo</span><b>${escapeHtml(refVehicleLabel(r.vehicle_id))}</b></div><div class="detail-cell"><span>KM</span><b>${Number(r.odometer||0).toLocaleString('pt-BR')} km</b></div><div class="detail-cell"><span>Valor/L</span><b>${money(r.price_per_liter)}</b></div><div class="detail-cell"><span>Quantidade</span><b>${Number(r.liters||0).toLocaleString('pt-BR')} L</b></div><div class="detail-cell"><span>Valor total</span><b>${money(r.total_amount)}</b></div><div class="detail-cell"><span>Motorista</span><b>${escapeHtml(r.driver_name||'—')}</b></div><div class="detail-cell"><span>Matrícula</span><b>${escapeHtml(r.employee_code||'—')}</b></div><div class="detail-cell"><span>Cargo / graduação</span><b>${escapeHtml(r.job_title||'—')}</b></div></div>${r.notes?`<h4>Observações</h4><div class="notice">${escapeHtml(r.notes)}</div>`:''}<h4>Comprovantes e notas fiscais</h4>${ticket||'<div class="muted">Nenhum comprovante anexado.</div>'}`;
  refuelingDetail.classList.remove('hidden');refuelingDetail.scrollIntoView({behavior:'smooth',block:'start'});
 }
 async function deleteRefueling(id){
- if(!confirm('Excluir este abastecimento?'))return;const r=refuelingsCache.find(x=>x.id===id);if(r?.ticket_path)await SB.storage.from('fuel-tickets').remove([r.ticket_path]);const {error}=await SB.from('refuelings').delete().eq('id',id).eq('company_id',currentCompany.id);if(error)return alert(error.message);refuelingDetail.classList.add('hidden');await loadRefuelings();await renderDashboard();
+ if(!confirm('Excluir este abastecimento?'))return;const r=refuelingsCache.find(x=>x.id===id);const {error,data}=await SB.from('refuelings').delete().eq('id',id).eq('company_id',currentCompany.id).select('id');if(error||!data?.length)return alert(error?.message||'Exclusão não confirmada.');if(r?.ticket_path)await SB.storage.from('fuel-tickets').remove(attachmentPaths(r.ticket_path));refuelingDetail.classList.add('hidden');await loadRefuelings();await renderDashboard();
 }
 
 /* ---------- VISTORIAS ---------- */
@@ -2145,9 +2222,9 @@ async function saveInspection(){if(!f360CanOpenScreen("inspections"))return;
  if(damageDescription)checklist.avarias_descricao=damageDescription;
 
  const photoInputs=[
-   ["dianteira",pFront.files?.[0]],["traseira",pRear.files?.[0]],
-   ["lateral_direita",pRight.files?.[0]],["lateral_esquerda",pLeft.files?.[0]],
-   ["painel",pDashboard.files?.[0]],["porta_malas",kind==="carro"?pTrunk.files?.[0]:null],...checks.photos,
+   ...[...pFront.files].map(f=>["dianteira",f]),...[...pRear.files].map(f=>["traseira",f]),
+   ...[...pRight.files].map(f=>["lateral_direita",f]),...[...pLeft.files].map(f=>["lateral_esquerda",f]),
+   ...[...pDashboard.files].map(f=>["painel",f]),...[...(kind==="carro"?pTrunk.files:[])].map(f=>["porta_malas",f]),...checks.photos,
    ...(hasDamages?inspectionDamageFiles.map(x=>["avaria",x.file]):[])
  ];
  saveInspectionBtn.disabled=true;
@@ -2300,7 +2377,15 @@ async function saveM931(){
  const {data:{user}}=await SB.auth.getUser();if(!m931Editing)payload.created_by=user?.id||null;
  const res=m931Editing?await SB.from("maintenance_records").update(payload).eq("id",m931Editing).eq("company_id",currentCompany.id).select().single():await SB.from("maintenance_records").insert(payload).select().single();
  if(res.error)return alert("Não foi possível salvar: "+res.error.message);
- const file=m931FFile.files?.[0];if(file&&res.data?.id){const ext=(file.name.split(".").pop()||"bin").toLowerCase(),path=`${currentCompany.id}/${res.data.id}/${Date.now()}.${ext}`;const up=await SB.storage.from("maintenance-files").upload(path,file,{upsert:false});if(!up.error)await SB.from("maintenance_records").update({attachment_path:path}).eq("id",res.data.id).eq("company_id",currentCompany.id)}
+ if(m931FFile.files.length&&res.data?.id){
+  try{
+   const paths=await uploadAttachments([...m931FFile.files],'maintenance-files',payload.company_id+'/'+res.data.id);
+   const previous=res.data.attachment_path;
+   let q=SB.from('maintenance_records').update({attachment_path:packAttachments([...attachmentPaths(previous),...paths])}).eq('id',res.data.id).eq('company_id',payload.company_id);
+   q=previous==null?q.is('attachment_path',null):q.eq('attachment_path',previous);
+   const result=await q.select('id').single();if(result.error||!result.data)throw Error('Atualize a lista e confira os anexos.');
+  }catch(e){closeM931();await loadM931();return alert('Manutenção salva, mas houve falha nos anexos. '+e.message)}
+ }
  if(odo>Number(v.current_odometer||0))await SB.from("vehicles").update({current_odometer:odo}).eq("id",vid).eq("company_id",currentCompany.id);
  closeM931();await loadVehicles();await loadM931();alert("Manutenção salva com sucesso.");
 }
@@ -2497,12 +2582,12 @@ async function loadR85Attachments(){
  const data=window.r863ReportData||{refs:[],mnt:[],vn:()=>""};
  const fuel=document.getElementById("r863FuelAttachments");
  if(fuel){
-  const items=data.refs.filter(x=>x.ticket_path);
+  const items=expandAttachments(data.refs,'ticket_path');
   jobs.push((async()=>{const html=[];for(const x of items){const url=await r863Signed("fuel-tickets",x.ticket_path);if(!url)continue;html.push(`<article class="r863-card"><h4>Comprovante de abastecimento</h4><div class="r863-meta">${r85Date(x.created_at)} · ${data.vn(x.vehicle_id)} · ${r85Money(x.total_amount)}</div>${r863IsImage(x.ticket_path)?`<img src="${url}" alt="Comprovante de abastecimento">`:`<div class="r863-file"><a href="${url}" target="_blank">Abrir comprovante anexado</a></div>`}</article>`)}fuel.innerHTML=html.join("")||'<div class="r85-empty">Nenhum comprovante disponível.</div>'})());
  }
  const maint=document.getElementById("r863MaintenanceAttachments");
  if(maint){
-  const items=data.mnt.filter(x=>x.attachment_path);
+  const items=expandAttachments(data.mnt,'attachment_path');
   jobs.push((async()=>{
    const cards=[];
    for(const x of items){
@@ -2555,7 +2640,7 @@ async function printR85(){
    <label>Oficina / Fornecedor<input id="m931FSupplier" placeholder="Nome da oficina"></label>
    <label>Nº NF / Ordem de serviço<input id="m931FInvoice" placeholder="Opcional"></label>
    <label class="wide">Observações<textarea id="m931FNotes" rows="2" placeholder="Informações adicionais"></textarea></label>
-   <label class="wide">Anexo / Nota fiscal <small>(opcional)</small><input id="m931FFile" type="file" accept="image/*,application/pdf"></label>
+   <label class="wide">Anexos / Notas fiscais <small>(opcional)</small><input id="m931FFile" multiple type="file" accept="image/*,application/pdf"></label>
   </div>
   <div class="modal-actions"><button type="button" onclick="closeM931()">Cancelar</button><button type="button" class="primary" onclick="saveM931()">Salvar manutenção</button></div>
  </div>
@@ -2644,7 +2729,7 @@ function gallerySlotsFor(kind){
 }
 function v861Label(t){return (V861_TYPES.find(x=>x[0]===t)||[t,t])[1]}
 function v861ResetGallery(){
- for(const item of Object.values(v861Pending))URL.revokeObjectURL(item.preview);
+ for(const item of Object.values(v861Pending).flat())URL.revokeObjectURL(item.preview);
  v861Pending={};v861Saved=[];v861EditVehicleId=null;v861Render();
 }
 function v861Render(){
@@ -2655,40 +2740,52 @@ function v861Render(){
  grid.innerHTML=slots.map(([type,label])=>{
    const saved=v861Saved.find(x=>x.photo_type===type);
    const pending=v861Pending[type];
-   const src=pending?.preview||saved?.url||"";
+   const images=[...v861Saved.filter(x=>x.photo_type===type).map(x=>x.url),...(pending||[]).map(x=>x.preview)];
    return `<div class="v861-slot">
-     ${src?`<img class="v861-preview" src="${src}" alt="${label}">`:`<div class="v861-placeholder">📷</div>`}
+     ${images.length?images.map(src=>`<img class="v861-preview" src="${src}" alt="${label}">`).join(''):`<div class="v861-placeholder">📷</div>`}
      <b>${label}</b>
      <div class="v861-actions">
        <button type="button" onclick="v861Choose('${type}',true)">📷 Câmera</button>
        <button type="button" onclick="v861Choose('${type}',false)">🖼 Galeria</button>
        ${(saved||pending)?`<button type="button" class="danger" onclick="v861RemoveSlot('${type}')">Remover</button>`:""}
      </div>
-     ${pending?`<div class="v861-pending">Nova foto selecionada — será enviada ao salvar.</div>`:""}
+     ${pending?`<div class="v861-pending">${pending.length} nova(s) foto(s) para salvar.</div>`:""}
    </div>`;
  }).join("");
 }
 function v861Choose(type,camera){
  const inp=document.createElement("input");inp.type="file";inp.accept="image/*";if(camera)inp.capture="environment";
- inp.onchange=()=>{const f=inp.files?.[0];if(!f)return;v861Pending[type]={file:f,preview:URL.createObjectURL(f)};v861Render()};inp.click();
+ inp.multiple=!camera;
+ inp.onchange=()=>{if(!inp.files.length)return;
+  const items=(v861Pending[type]??=[]);
+  for(const file of inp.files)items.push({file,preview:URL.createObjectURL(file)});
+  v861Render()
+ };inp.click();
 }
 async function v861RemoveSlot(type){
- const saved=v861Saved.find(x=>x.photo_type===type);
- if(v861Pending[type]){try{URL.revokeObjectURL(v861Pending[type].preview)}catch(e){};delete v861Pending[type]}
- if(saved&&v861EditVehicleId){
-   if(!confirm("Remover a foto "+v861Label(type)+"?")){v861Render();return}
-   const d=await SB.from("vehicle_photos").delete().eq("id",saved.id);
-   if(d.error)return alert("Erro ao remover: "+d.error.message);
-   await SB.storage.from("vehicle-gallery").remove([saved.storage_path]);
-   v861Saved=v861Saved.filter(x=>x.id!==saved.id);
+ const pending=v861Pending[type];
+ if(pending?.length){
+  URL.revokeObjectURL(pending.pop().preview);
+  if(!pending.length)delete v861Pending[type];
+  return v861Render();
  }
+ const saved=v861Saved.filter(x=>x.photo_type===type).at(-1);
+ if(!saved||!v861EditVehicleId||!confirm("Remover a última foto de "+v861Label(type)+"?"))return;
+ const paths=v861Saved.filter(x=>x.id===saved.id).map(x=>x.storage_path);
+ const raw=packAttachments(paths);paths.pop();
+ const table=SB.from("vehicle_photos");
+ const q=paths.length?table.update({storage_path:packAttachments(paths)}):table.delete();
+ const result=await q.eq('company_id',currentCompany.id).eq('id',saved.id).eq('storage_path',raw).select('id').single();
+ if(result.error||!result.data)return alert('Não foi possível remover a foto. Atualize o cadastro.');
+ await SB.storage.from("vehicle-gallery").remove([saved.storage_path]);
+ v861Saved=v861Saved.filter(x=>x.storage_path!==saved.storage_path);
  v861Render();
 }
 async function v861LoadSaved(vehicleId){
  const q=await SB.from("vehicle_photos").select("*").eq("vehicle_id",vehicleId).order("sort_order").order("created_at");
  if(q.error){console.warn(q.error);return []}
  const arr=[];
- for(const x of q.data||[]){
+ for(const x of expandAttachments(q.data||[],'storage_path')){
    const sg=await SB.storage.from("vehicle-gallery").createSignedUrl(x.storage_path,3600);
    arr.push({...x,url:sg.data?.signedUrl||""});
  }
@@ -2704,26 +2801,21 @@ async function v861SavePending(vehicleId,kind){
  const pending=gallerySlotsFor(kind).filter(([type])=>v861Pending[type]).map(([type])=>[type,v861Pending[type]]);
  for(let i=0;i<pending.length;i++){
    const [type,item]=pending[i];
-   if(!item?.file)continue;
-   setMsg(vehicleMsg,`Enviando foto 360°: ${v861Label(type)} (${i+1}/${pending.length})...`);
-   const old=v861Saved.find(x=>x.photo_type===type);
-   const ext=(item.file.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"")||"jpg";
-   const path=`${currentCompany.id}/${vehicleId}/${type}-${Date.now()}-${crypto.randomUUID()}.${ext}`;
-   const up=await SB.storage.from("vehicle-gallery").upload(path,item.file,{contentType:item.file.type||"image/jpeg"});
-   if(up.error){v861Saved=await v861LoadSaved(vehicleId);v861Render();return `${v861Label(type)}: ${up.error.message}`}
-   const payload={company_id:currentCompany.id,vehicle_id:vehicleId,photo_type:type,storage_path:path,
-     created_by:currentUser.id,sort_order:Math.max(0,V861_TYPES.findIndex(x=>x[0]===type))};
-   let db;
-   if(old)db=await SB.from("vehicle_photos").update({storage_path:path,sort_order:payload.sort_order,updated_at:new Date().toISOString()}).eq("id",old.id).eq("company_id",currentCompany.id);
-   else db=await SB.from("vehicle_photos").insert(payload);
-   if(db.error){
-     try{await SB.storage.from("vehicle-gallery").remove([path])}catch(e){console.warn("Falha ao limpar upload não vinculado",e)}
-     v861Saved=await v861LoadSaved(vehicleId);v861Render();
-     return `${v861Label(type)}: ${db.error.message}`;
-   }
-   // Uma foto já gravada não deve ser reenviada ao tentar novamente após erro em outra foto.
-   if(old){try{await SB.storage.from("vehicle-gallery").remove([old.storage_path])}catch(e){console.warn("Não foi possível remover a foto antiga",e)}}
-   try{URL.revokeObjectURL(item.preview)}catch(e){}
+   if(!item?.length)continue;
+   setMsg(vehicleMsg,'Enviando fotos de '+v861Label(type)+'…');
+   const old=v861Saved.filter(x=>x.photo_type===type),cid=currentCompany.id;
+   const previous=old.map(x=>x.storage_path);
+   let added;
+   try{
+    added=await uploadAttachments(item.map(x=>x.file),'vehicle-gallery',cid+'/'+vehicleId);
+    const storage_path=packAttachments([...previous,...added]);
+    const table=SB.from('vehicle_photos');
+    const q=old.length?table.update({storage_path,updated_at:new Date().toISOString()}).eq('id',old[0].id).eq('company_id',cid).eq('storage_path',packAttachments(previous)):
+     table.insert({company_id:cid,vehicle_id:vehicleId,photo_type:type,storage_path,created_by:currentUser.id,sort_order:Math.max(0,V861_TYPES.findIndex(x=>x[0]===type))});
+    const result=await q.select('id').single();
+    if(result.error||!result.data)throw Error(result.error?.message||'Confira a galeria.');
+   }catch(e){v861Saved=await v861LoadSaved(vehicleId);v861Render();return v861Label(type)+': '+e.message}
+   for(const x of item)URL.revokeObjectURL(x.preview);
    delete v861Pending[type];
  }
  if(pending.length){v861Saved=await v861LoadSaved(vehicleId);v861Render()}
@@ -2746,7 +2838,7 @@ document.addEventListener("DOMContentLoaded",()=>v861Render());
  <div class="v861-box"><div class="v861-top"><b id="v861ViewTitle">Fotos do veículo</b><button type="button" onclick="v861CloseViewer()">✕</button></div>
  <img id="v861Big" alt="Foto do veículo"><div id="v861ViewThumbs" class="v861-thumbs"></div></div>
 </div>
-<script src="vistoria-moto.js?v=89117"></script>
+<script src="vistoria-moto.js?v=anexos2"></script>
 <script src="vehicle-fuel-card.js"></script>
 <script id="v864js">
 let v864PendingDoc=null,v864ExistingDoc=null,v864RemoveExisting=false;
@@ -2772,8 +2864,8 @@ async function v864VehicleReport(){
  const inspIds=(d.inspections||[]).map(x=>x.id);let ip=[];
  if(inspIds.length){const q=await SB.from("inspection_photos").select("*").in("inspection_id",inspIds);ip=q.data||[]}
  for(const x of ip){const sg=await SB.storage.from("inspection-photos").createSignedUrl(x.storage_path,3600);x.url=sg.data?.signedUrl||""}
- const refs=d.refuelings||[];for(const x of refs){if(x.ticket_path){const sg=await SB.storage.from("fuel-tickets").createSignedUrl(x.ticket_path,3600);x.ticketUrl=sg.data?.signedUrl||""}}
- const mnt=d.maintenance||[];for(const x of mnt){if(x.attachment_path){const sg=await SB.storage.from("maintenance-files").createSignedUrl(x.attachment_path,3600);x.attachUrl=sg.data?.signedUrl||""}}
+ const refs=d.refuelings||[];for(const x of refs)x.ticketUrl=await attachmentImages("fuel-tickets",x.ticket_path);
+ const mnt=d.maintenance||[];for(const x of mnt)x.attachUrl=await attachmentImages("maintenance-files",x.attachment_path);
  const pics=(d.gallery360||[]).map(x=>`<div class="v864-rpt-card"><b>${v861Label(x.photo_type)}</b><br><img src="${x.url}"></div>`).join("");
  rpt.innerHTML=`<div class="v864-rpt"><h1>Frota360 — Dossiê do Veículo 360°</h1><p>Gerado em ${new Date().toLocaleString("pt-BR")}</p>
  <h2>Identificação e dados técnicos</h2><div class="v864-rpt-grid">
@@ -2782,8 +2874,8 @@ async function v864VehicleReport(){
  <h2>Galeria Veículo 360°</h2><div class="v864-rpt-photos">${pics||"Nenhuma foto 360 cadastrada."}</div>
  <h2>Documento do veículo</h2>${d.documentUrl?(/\.pdf/i.test(v.vehicle_document_path||"")?`<p>Documento PDF cadastrado: <a href="${d.documentUrl}" target="_blank">abrir documento</a></p>`:`<img src="${d.documentUrl}">`):"<p>Nenhum documento cadastrado.</p>"}
 ${f360CanOpenScreen('inspections')?` <h2>Vistorias</h2>${(d.inspections||[]).map(i=>`<div class="v864-rpt-card"><b>${new Date(i.created_at).toLocaleString("pt-BR")}</b> · KM ${i.odometer??"—"}<p>${inspectionLines(i.checklist).map(escapeHtml).join("<br>")}</p><p><b>Possui avarias?</b> ${escapeHtml(inspectionDamageStatus(i.checklist))}</p>${inspectionDamageText(i)?`<p><b>Descrição:</b> ${escapeHtml(inspectionDamageText(i))}</p>`:""}<div class="v864-rpt-photos">${ip.filter(p=>p.inspection_id===i.id&&p.url).map(p=>`<figure><img src="${p.url}"><figcaption>${escapeHtml(inspectionPhotoLabel(p.photo_type,p.storage_path))}</figcaption></figure>`).join("")}</div></div>`).join("")||"<p>Nenhuma vistoria.</p>"}`:''}
- <h2>Abastecimentos</h2>${refs.map(x=>`<div class="v864-rpt-card">${new Date(x.created_at).toLocaleString("pt-BR")} · KM ${x.odometer} · ${Number(x.liters||0).toLocaleString("pt-BR")} L · ${r85Money(x.total_amount)}${x.ticketUrl?`<br><img src="${x.ticketUrl}">`:""}</div>`).join("")||"<p>Nenhum abastecimento.</p>"}
- <h2>Manutenções</h2>${mnt.map(x=>`<div class="v864-rpt-card">${escapeHtml(x.category||"—")} · ${escapeHtml(x.description||"—")} · ${r85Money(x.cost)}${x.attachUrl?(v863IsImage(x.attachment_path)?`<br><img src="${x.attachUrl}">`:`<br><a href="${x.attachUrl}" target="_blank">Abrir NF/OS anexada</a>`):""}</div>`).join("")||"<p>Nenhuma manutenção.</p>"}
+ <h2>Abastecimentos</h2>${refs.map(x=>`<div class="v864-rpt-card">${new Date(x.created_at).toLocaleString("pt-BR")} · KM ${x.odometer} · ${Number(x.liters||0).toLocaleString("pt-BR")} L · ${r85Money(x.total_amount)}${x.ticketUrl}</div>`).join("")||"<p>Nenhum abastecimento.</p>"}
+ <h2>Manutenções</h2>${mnt.map(x=>`<div class="v864-rpt-card">${escapeHtml(x.category||"—")} · ${escapeHtml(x.description||"—")} · ${r85Money(x.cost)}${x.attachUrl}</div>`).join("")||"<p>Nenhuma manutenção.</p>"}
  </div>`;
  document.body.classList.add("v864-print");await r863WaitImages();setTimeout(()=>window.print(),250);
 }
@@ -2822,8 +2914,8 @@ async function v871Inspection(id){if(!f360CanOpenScreen("inspections"))return;
  const damage=inspectionDamageText(x);
  v871Modal("Detalhes da vistoria",`<div class="v871-grid"><div class="v871-item"><b>Data</b>${v871D(x.created_at)}</div><div class="v871-item"><b>KM</b>${x.odometer??"—"}</div><div class="v871-item"><b>Combustível</b>${escapeHtml(x.fuel_level||"—")}</div><div class="v871-item"><b>Observações</b>${escapeHtml(x.notes||"—")}</div><div class="v871-item"><b>O veículo apresenta avarias?</b>${escapeHtml(inspectionDamageStatus(x.checklist))}</div>${damage?`<div class="v871-item"><b>Avarias</b>${escapeHtml(damage)}</div>`:""}${ck}</div><h4>Fotos</h4><div class="v871-photos">${ph.filter(p=>p.url).map(p=>`<div><small>${escapeHtml(inspectionPhotoLabel(p.photo_type,p.storage_path))}</small><img src="${p.url}"></div>`).join("")||"Nenhuma foto."}</div>`);
 }
-async function v871Refueling(id){const x=(vehicle360Data.refuelings||[]).find(a=>a.id===id);if(!x)return;let u="";if(x.ticket_path){const q=await SB.storage.from("fuel-tickets").createSignedUrl(x.ticket_path,3600);u=q.data?.signedUrl||""}v871Modal("Detalhes do abastecimento",`<div class="v871-grid"><div class="v871-item"><b>Data</b>${v871D(x.created_at)}</div><div class="v871-item"><b>KM</b>${x.odometer??"—"}</div><div class="v871-item"><b>Litros</b>${Number(x.liters||0).toLocaleString("pt-BR")}</div><div class="v871-item"><b>Valor/L</b>${v871M(x.price_per_liter)}</div><div class="v871-item"><b>Total</b>${v871M(x.total_amount)}</div><div class="v871-item"><b>Responsável</b>${escapeHtml(x.driver_name||"—")}</div><div class="v871-item"><b>Observações</b>${escapeHtml(x.notes||"—")}</div></div>${u?`<h4>Comprovante</h4><div class="v871-photos"><img src="${u}"></div>`:""}`)}
-async function v871Maintenance(id){const x=(vehicle360Data.maintenance||[]).find(a=>a.id===id);if(!x)return;let u="";if(x.attachment_path){const q=await SB.storage.from("maintenance-files").createSignedUrl(x.attachment_path,3600);u=q.data?.signedUrl||""}v871Modal("Detalhes da manutenção",`<div class="v871-grid"><div class="v871-item"><b>Categoria</b>${escapeHtml(x.category||"—")}</div><div class="v871-item"><b>Descrição</b>${escapeHtml(x.description||"—")}</div><div class="v871-item"><b>Status</b>${escapeHtml(x.status||"—")}</div><div class="v871-item"><b>Fornecedor</b>${escapeHtml(x.supplier||"—")}</div><div class="v871-item"><b>Custo</b>${v871M(x.cost)}</div><div class="v871-item"><b>NF/OS</b>${escapeHtml(x.invoice_number||"—")}</div></div>${u?(/\.pdf$/i.test(x.attachment_path)?`<p><a class="btn primary" href="${u}" target="_blank">Abrir NF/OS</a></p>`:`<div class="v871-photos"><img src="${u}"></div>`):""}`)}
+async function v871Refueling(id){const x=(vehicle360Data.refuelings||[]).find(a=>a.id===id);if(!x)return;const u=await attachmentImages("fuel-tickets",x.ticket_path);v871Modal("Detalhes do abastecimento",`<div class="v871-grid"><div class="v871-item"><b>Data</b>${v871D(x.created_at)}</div><div class="v871-item"><b>KM</b>${x.odometer??"—"}</div><div class="v871-item"><b>Litros</b>${Number(x.liters||0).toLocaleString("pt-BR")}</div><div class="v871-item"><b>Valor/L</b>${v871M(x.price_per_liter)}</div><div class="v871-item"><b>Total</b>${v871M(x.total_amount)}</div><div class="v871-item"><b>Responsável</b>${escapeHtml(x.driver_name||"—")}</div><div class="v871-item"><b>Observações</b>${escapeHtml(x.notes||"—")}</div></div>${u}`)}
+async function v871Maintenance(id){const x=(vehicle360Data.maintenance||[]).find(a=>a.id===id);if(!x)return;const u=await attachmentImages("maintenance-files",x.attachment_path);v871Modal("Detalhes da manutenção",`<div class="v871-grid"><div class="v871-item"><b>Categoria</b>${escapeHtml(x.category||"—")}</div><div class="v871-item"><b>Descrição</b>${escapeHtml(x.description||"—")}</div><div class="v871-item"><b>Status</b>${escapeHtml(x.status||"—")}</div><div class="v871-item"><b>Fornecedor</b>${escapeHtml(x.supplier||"—")}</div><div class="v871-item"><b>Custo</b>${v871M(x.cost)}</div><div class="v871-item"><b>NF/OS</b>${escapeHtml(x.invoice_number||"—")}</div></div>${u}`)}
 function v871EnhanceLegacyDisabled(){
  v871AddBack();const body=document.getElementById("v360Body");if(!body||!vehicle360Data)return;
  const text=(body.textContent||"").toLowerCase(),all=[...body.querySelectorAll("div,li,tr")];
@@ -2931,18 +3023,18 @@ async function v873HistoryPDF(){
   }
   if(x.type==="refueling"){
    info=`${inspectionLines(r?.checklist).map(esc).join("<br>")}<br>KM: ${Number(r?.odometer||0).toLocaleString("pt-BR")} | Litros: ${Number(r?.liters||0).toLocaleString("pt-BR")} | Valor/L: ${money(r?.price_per_liter)} | Total: ${money(r?.total_amount)} | Responsável: ${esc(r?.driver_name||"—")} | Observações: ${esc(r?.notes||"—")}`;
-   if(r?.ticket_path){const du=await dataUrl(await signed("fuel-tickets",r.ticket_path));if(du)attach=`<h4>Comprovante do abastecimento</h4><div class="att"><b>Ticket — ${dateBR(x.d)}</b><img src="${du}"></div>`}
+   for(const path of attachmentPaths(r?.ticket_path)){const du=await dataUrl(await signed("fuel-tickets",path));if(du)attach+=`<h4>Comprovante do abastecimento</h4><div class="att"><b>Ticket — ${dateBR(x.d)}</b><img src="${du}"></div>`}
   }
   if(x.type==="maintenance"){
    info=`${esc(r?.description||r?.category||"—")} | Status: ${esc(r?.status||"—")} | Fornecedor: ${esc(r?.supplier||"—")} | Custo: ${money(r?.cost)} | NF/OS: ${esc(r?.invoice_number||"—")}`;
-   if(r?.attachment_path){const u=await signed("maintenance-files",r.attachment_path);if(/\.pdf$/i.test(r.attachment_path)){
+   for(const path of attachmentPaths(r?.attachment_path)){const u=await signed("maintenance-files",path);if(/\.pdf$/i.test(path)){
         const pages=await v875PdfPages(u);
         if(pages.length){
-          attach=`<h4>Nota fiscal / OS da manutenção</h4>${pages.map((pg,i)=>`<div class="att nf-page"><b>NF/OS — página ${i+1} de ${pages.length}</b><img src="${pg}"></div>`).join("")}`;
+          attach+=`<h4>Nota fiscal / OS da manutenção</h4>${pages.map((pg,i)=>`<div class="att nf-page"><b>NF/OS — página ${i+1} de ${pages.length}</b><img src="${pg}"></div>`).join("")}`;
         }else{
-          attach=`<h4>Nota fiscal / OS da manutenção</h4><div class="pdfatt">Não foi possível incorporar automaticamente este PDF. <a href="${u}" target="_blank">Abrir NF/OS original</a></div>`;
+          attach+=`<h4>Nota fiscal / OS da manutenção</h4><div class="pdfatt">Não foi possível incorporar automaticamente este PDF. <a href="${u}" target="_blank">Abrir NF/OS original</a></div>`;
         }
-      }else{const du=await dataUrl(u);if(du)attach=`<h4>Nota fiscal / OS da manutenção</h4><div class="att"><b>NF/OS — ${dateBR(x.d)}</b><img src="${du}"></div>`}}
+      }else{const du=await dataUrl(u);if(du)attach+=`<h4>Nota fiscal / OS da manutenção</h4><div class="att"><b>NF/OS — ${dateBR(x.d)}</b><img src="${du}"></div>`}}
   }
   if(x.type==="journey"){
    const ini=r?.initial_odometer==null?null:Number(r.initial_odometer), fim=r?.final_odometer==null?null:Number(r.final_odometer);
@@ -3279,7 +3371,7 @@ window.addEventListener("load",()=>{if(currentUser?.id)v88Init()});
 <script src="/pix-payments.js"></script>
 <script src="/financeiro-matriz.js"></script>
 <script src="/relatorio-financeiro-matriz.js"></script>
-<script src="/relatorios-por-aba.js?v=fotos1"></script>
-<script src="/jornadas-menu.js?v=fotos1"></script>
+<script src="/relatorios-por-aba.js?v=anexos2"></script>
+<script src="/jornadas-menu.js?v=anexos2"></script>
 <script src="/auditoria.js"></script>
 </body></html>

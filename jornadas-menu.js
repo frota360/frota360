@@ -160,24 +160,25 @@ const journeyViews=['Dianteira','Lateral direita','Lateral esquerda','Traseira',
 function journeyFields(stage){
  return `<div class="full" id="journeyShots" data-stage="${stage}" data-cid="${currentCompany.id}" data-user="${currentUser.id}">
  <div style="display:flex;justify-content:space-between"><strong>${stage==='start'?'Início':'Fim'} da jornada</strong><b role="status">0 de 5</b></div>
- <p>Envie uma foto de cada posição. Confira se o hodômetro está legível.</p>
+ <p>Envie pelo menos uma foto de cada posição. Confira se o hodômetro está legível.</p>
  ${journeyViews.map((label,i)=>`<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #d8e1ea">
- <img hidden alt="${label}" style="width:74px;height:64px;object-fit:contain;border-radius:6px">
+ <div class="shotGroup" data-slot="${i}"></div>
  <div style="flex:1"><strong>${label}</strong><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:5px">
- ${['Tirar foto','Anexar'].map((action,n)=>`<button type="button" class="mini" aria-label="${action} · ${label}" onclick="this.nextElementSibling.click()">${action}</button><input style="display:none" type="file" accept="image/*" ${n?'':'capture="environment"'} onchange="readJourneyPhoto(this,${i})">`).join('')}
+ ${['Tirar foto','Anexar'].map((action,n)=>`<button type="button" class="mini" aria-label="${action} · ${label}" onclick="this.nextElementSibling.click()">${action}</button><input style="display:none" type="file" accept="image/*" ${n?'multiple':'capture="environment"'} onchange="readJourneyPhoto(this,${i})">`).join('')}
  </div></div></div>`).join('')}</div>`;
 }
 function shotProgress(box){
- const count=box.querySelectorAll('img:not([hidden])').length;
+ const count=box.querySelectorAll('.shotGroup:has(img)').length;
  box.querySelector('[role=status]').textContent=count+' de 5';
  box.closest('.v87-form').querySelector('button.btn.primary').disabled=count!==5||!!box.pending||!!box.busy||!!box.saved;
 }
 async function readJourneyPhoto(input,i){
- const file=input.files[0],box=input.closest('#journeyShots');
- if(!file||box.busy)return;
+ const files=[...input.files],box=input.closest('#journeyShots');
+ if(!files.length||box.busy)return;
  input.value='';
- const slot=box.querySelectorAll('img')[i];
+ const slot=box.querySelectorAll('.shotGroup')[i];
  box.pending=(box.pending||0)+1;shotProgress(box);
+ try{for(const file of files){
  const url=URL.createObjectURL(file);
  try{
   const img=new Image();img.src=url;await img.decode();
@@ -186,10 +187,15 @@ async function readJourneyPhoto(input,i){
   canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
   const src=canvas.toDataURL('image/jpeg',.86);
   if(!src.startsWith('data:image/jpeg'))throw Error();
-  if([...box.querySelectorAll('img')].some(x=>x!==slot&&x.src===src))return alert('Essa foto já foi usada. Escolha outra posição.');
-  slot.src=src;slot.hidden=false;
+  if([...box.querySelectorAll('img')].some(x=>x.src===src)){alert('Essa foto já foi usada. Escolha outra posição.');continue}
+  const btn=document.createElement('button'),thumb=new Image();
+  thumb.alt=journeyViews[i];thumb.src=src;thumb.style.cssText='width:74px;height:64px;object-fit:contain;display:block';
+  btn.type='button';btn.className='mini';btn.style.display='block';btn.append(thumb,'Remover');
+  btn.onclick=()=>{if(!box.busy){btn.remove();shotProgress(box)}};
+  slot.append(btn);
  }catch{alert('Não foi possível ler a foto. Tente outra imagem.')}
- finally{URL.revokeObjectURL(url);box.pending--;shotProgress(box)}
+ finally{URL.revokeObjectURL(url)}
+ }}finally{box.pending--;shotProgress(box)}
 }
 function journeyFolder(cid,id,end,user){
  return cid+'/inspections/'+id+'/'+(end?'fim-'+new Date(end).getTime()+'-'+user:'inicio');
@@ -197,8 +203,9 @@ function journeyFolder(cid,id,end,user){
 async function saveWithPhotos(payload,id){
  const box=f360jEl('journeyShots'),cid=currentCompany.id,user=currentUser.id;
  if(!box||box.saved||box.busy||box.pending||box.dataset.stage!==(id?'end':'start')||box.dataset.cid!==cid||box.dataset.user!==user)throw Error('Confira a sessão e aguarde o carregamento das fotos.');
- const pics=[...box.querySelectorAll('img:not([hidden])')];
- if(pics.length!==5)throw Error('Inclua as cinco fotos obrigatórias.');
+ const groups=[...box.querySelectorAll('.shotGroup')];
+ const pics=groups.flatMap((group,i)=>[...group.querySelectorAll('img')].map((img,n)=>({img,i,name:i+(n?'-'+n:'')+'.jpg'})));
+ if(groups.length!==5||groups.some(g=>!g.querySelector('img')))throw Error('Inclua as cinco fotos obrigatórias.');
  if(!id)payload.id=crypto.randomUUID();
  const folder=journeyFolder(cid,id||payload.id,payload.ended_at,user);
  const bucket=SB.storage.from('inspection-photos'),sent=[];
@@ -206,9 +213,9 @@ async function saveWithPhotos(payload,id){
  box.busy=true;modal.inert=true;
  let writing=false;
  try{
-  for(const [i,img] of pics.entries()){
-   box.querySelector('[role=status]').textContent='Enviando '+(i+1)+'/5';
-   const path=folder+'/'+i+'.jpg';
+  for(const [k,{i,img,name}] of pics.entries()){
+   box.querySelector('[role=status]').textContent='Enviando '+(k+1)+'/'+pics.length;
+   const path=folder+'/'+name;
    const blob=await (await fetch(img.src)).blob();
    const up=await bucket.upload(path,blob,{contentType:'image/jpeg',upsert:false});
    if(up.error||!up.data)throw Error('Falha ao enviar '+journeyViews[i]+'. '+(up.error?.message||'Tente novamente.'));
@@ -234,11 +241,22 @@ async function showJourneyPhotos(id){
  const gallery=f360jEl('journeyGallery');
  await Promise.all(stages.map(async(_,n)=>{
   const folder=journeyFolder(j.company_id,id,n?j.ended_at:null,j.closed_by);
-  const {data}=await SB.storage.from('inspection-photos').createSignedUrls(journeyViews.map((_,i)=>folder+'/'+i+'.jpg'),600).catch(()=>({}));
-  journeyViews.forEach((name,i)=>{
-   const el=gallery.querySelector('#shot-'+n+'-'+i),url=data?.[i]?.signedUrl;
-   el.textContent='Foto indisponível';
-   if(url){const a=document.createElement('a'),img=new Image();a.href=url;a.target='_blank';a.rel='noopener';img.alt=name;img.style.width='100%';img.src=url;a.append(img);el.replaceChildren(a)}
+  const bucket=SB.storage.from('inspection-photos');
+  const names=journeyViews.map((_,i)=>i+'.jpg');
+  if(bucket.list){
+   for(let offset=0;;offset+=100){
+    const page=await bucket.list(folder,{limit:100,offset}).catch(()=>({}));
+    if(page.error||!page.data){gallery.append('Não foi possível verificar as fotos adicionais.');break}
+    names.push(...page.data.map(x=>x.name).filter(x=>/^[0-4]-[0-9]+[.]jpg$/.test(x)));
+    if(page.data.length<100)break;
+   }
+  }
+  const {data}=await bucket.createSignedUrls(names.map(name=>folder+'/'+name),600).catch(()=>({}));
+  names.forEach((file,k)=>{
+   const i=Number(file[0]),el=gallery.querySelector('#shot-'+n+'-'+i),url=data?.[k]?.signedUrl;
+   if(k<5)el.replaceChildren();
+   if(!url){el.append('Foto indisponível');return}
+   const a=document.createElement('a'),img=new Image();a.href=url;a.target='_blank';a.rel='noopener';img.alt=journeyViews[i];img.style.width='100%';img.src=url;a.append(img);el.append(a);
   });
  }));
 }

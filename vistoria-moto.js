@@ -27,7 +27,7 @@ function inspectionForm(items, type) {
  <select id="m_${key}" onchange="toggleInspectionProblem('${key}')"><option value="">Selecione…</option><option value="ok">Conforme</option><option value="bad">Com problema</option><option value="na">Não se aplica</option></select>
  <div id="issue_${key}" hidden><label for="note_${key}">Descreva o problema *</label><textarea maxlength="500" id="note_${key}"></textarea><label for="photo_${key}">Foto do problema (opcional)</label>
  ${type==="carro"?`<button type="button" class="mini" onclick="pickCarPhoto('${key}',true)">Tirar foto</button> <button type="button" class="mini" onclick="pickCarPhoto('${key}',false)">Escolher da galeria</button><span id="filename_${key}" aria-live="polite"></span>`:""}
- <input id="photo_${key}" type="file" accept="image/*" ${type==="carro"?`hidden onchange="document.getElementById('filename_${key}').textContent=this.files[0]?.name||''"`:""}></div></div>`).join("");
+ <input id="photo_${key}" multiple type="file" accept="image/*" ${type==="carro"?`hidden onchange="document.getElementById('filename_${key}').textContent=Array.from(this.files,f=>f.name).join(', ')"`:""}></div></div>`).join("");
 }
 function pickCarPhoto(key,camera){
  const input=document.getElementById("photo_"+key);
@@ -68,7 +68,7 @@ function collectInspectionChecks(kind) {
    const note=document.getElementById("note_"+key);
    if(!note.value.trim()){note.focus();throw new Error("Descreva o problema em "+label+".")}
    notes[key]=note.value.trim();
-   const file=document.getElementById("photo_"+key).files[0];
+   for(const file of document.getElementById("photo_"+key).files)
    if(file)photos.push(["avaria",file,(kind==="carro"?"car-item-":"item-")+key]);
  }
  return {values,notes,photos};
