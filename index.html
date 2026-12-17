@@ -1835,7 +1835,7 @@ function editFuel(id){
  if(!r)return;
  const dialog=document.createElement('dialog');
  dialog.style.cssText='width:min(520px,94vw);max-height:90dvh;overflow:auto;border:0;border-radius:16px;padding:20px;background:white;color:#17324b';
- dialog.innerHTML='<form><h3>Editar abastecimento</h3><p></p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:10px"></div><p><strong></strong></p><small>Os anexos anteriores e o autor serão mantidos. A quilometragem editada vale apenas para este registro.</small><p role="status"></p><div class="row-actions"><button type="button" class="mini">Cancelar</button><button type="submit" class="primary">Salvar alterações</button></div></form>';
+ dialog.innerHTML='<form><h3>Editar abastecimento</h3><p></p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:10px"></div><p><strong></strong></p><small>O autor será mantido. A quilometragem editada vale apenas para este registro.</small><p role="status"></p><div class="row-actions"><button type="button" class="mini">Cancelar</button><button type="submit" class="primary">Salvar alterações</button></div></form>';
  const form=dialog.firstChild, box=form.querySelector('div'), msg=form.querySelector('[role=status]'), save=form.querySelector('[type=submit]');
  form.querySelector('p').textContent=refVehicleLabel(r.vehicle_id)+' • '+new Date(r.created_at).toLocaleString('pt-BR');
  const extra=document.getElementById('fuelTicketArea').cloneNode(true);
@@ -1843,6 +1843,31 @@ function editFuel(id){
  extra.querySelector('h3').textContent='Adicionar comprovantes ou notas fiscais';
  form.querySelector('small').before(extra);
  const picker=ticketPicker(extra);
+ const original=attachmentPaths(r.ticket_path),removed=new Set();
+ if(original.length){
+  const saved=document.createElement('section');
+  saved.className='ticket-area';
+  saved.innerHTML='<h3>Fotos salvas</h3><p class="muted">Para trocar uma foto, remova a antiga e adicione outra abaixo. A exclusão só ocorre ao salvar.</p><div class="ticketPreviews"></div>';
+  extra.before(saved);
+  original.forEach((path,i)=>{
+   const item=document.createElement('div'),link=document.createElement('a'),btn=document.createElement('button');
+   link.textContent='Foto '+(i+1);link.style.display='block';
+   btn.type='button';btn.className='mini danger';btn.textContent='Remover '+(i+1);
+   btn.onclick=()=>{
+    if(removed.has(path))removed.delete(path);else removed.add(path);
+    const marked=removed.has(path);
+    link.style.opacity=marked?'0.4':'1';
+    btn.textContent=(marked?'Desfazer ':'Remover ')+(i+1);
+    btn.classList.toggle('danger',!marked);
+   };
+   item.append(link,btn);saved.lastElementChild.append(item);
+   SB.storage.from('fuel-tickets').createSignedUrl(path,600).then(({data})=>{
+    if(!data?.signedUrl||!dialog.isConnected)return;
+    const img=new Image();img.alt='Foto '+(i+1);img.src=data.signedUrl;
+    link.href=data.signedUrl;link.target='_blank';link.rel='noopener';link.replaceChildren(img);
+   }).catch(()=>{link.textContent='Foto '+(i+1)+' indisponível'});
+  });
+ }
  dialog.addEventListener('close',()=>picker.clear());
  const fields={}, initial={};
  for(const [key,label] of Object.entries({driver_name:'Motorista',employee_code:'Matrícula',job_title:'Cargo / graduação',odometer:'Hodômetro (km)',price_per_liter:'Valor do litro (R$)',liters:'Quantidade (L)',account_balance:'Saldo (R$)',notes:'Observações'})){
@@ -1861,7 +1886,7 @@ function editFuel(id){
  }
  form.oninput=()=>form.querySelector('strong').textContent='Total • '+(Number.isFinite(total())?money(total()):'—');
  form.oninput();
- form.querySelector('button').onclick=()=>dialog.close();
+ form.querySelector('.row-actions button[type=button]').onclick=()=>dialog.close();
  dialog.oncancel=e=>{if(save.disabled)e.preventDefault()};
  dialog.onclose=()=>dialog.remove();
  form.onsubmit=async e=>{
@@ -1882,17 +1907,26 @@ function editFuel(id){
    if(!(num('liters')>0&&num('price_per_liter')>0&&total()>0&&Number.isFinite(total())))return msg.textContent='Confira a quantidade e o preço por litro.';
    patch.price_per_liter=num('price_per_liter');patch.total_amount=total();
   }
-  if(!picker.files.length&&!Object.keys(patch).length)return dialog.close();
+  if(!removed.size&&!picker.files.length&&!Object.keys(patch).length)return dialog.close();
   for(const el of form.elements)el.disabled=true;
   msg.textContent='Salvando…';
   try{
    const member=await SB.from('company_members').select('role').eq('company_id',cid).eq('user_id',uid).eq('status','active').single();
    if(!['admin','owner'].includes(member.data?.role)||!canEditFuel()||currentCompany.id!==cid||currentUser.id!==uid)throw Error('Não foi possível confirmar a permissão de administrador.');
-   if(picker.files.length)patch.ticket_path=packAttachments([...attachmentPaths(r.ticket_path),...await sendTickets([...picker.files],cid)]);
+   const added=picker.files.length?await sendTickets([...picker.files],cid):[];
+   if(removed.size||added.length)patch.ticket_path=packAttachments([...original.filter(path=>!removed.has(path)),...added]);
    let query=SB.from('refuelings').update(patch).eq('company_id',cid).eq('id',id);
    for(const k of Object.keys(patch))query=r[k]==null?query.is(k,null):query.eq(k,r[k]);
    const result=await query.select('id').single();
-   if(result.error||!result.data)throw Error('Não foi possível confirmar a edição. Atualize a lista e confira suas permissões.');
+   if(result.error||!result.data){
+    if(added.length&&result.status>=400&&result.status<500)await SB.storage.from('fuel-tickets').remove(added).catch(()=>{});
+    throw Error('Não foi possível confirmar a edição. Atualize a lista e confira suas permissões.');
+   }
+   const discarded=[...removed].filter(path=>path.startsWith(cid+'/refuelings/')&&!path.includes('..'));
+   if(discarded.length){
+    const cleanup=await SB.storage.from('fuel-tickets').remove(discarded).catch(()=>null);
+    if(!cleanup||cleanup.error||cleanup.data?.length!==discarded.length)alert('Abastecimento salvo. As fotos foram desvinculadas, mas a exclusão dos arquivos não foi confirmada.');
+   }
   }catch(err){
    msg.textContent=err.message;for(const el of form.elements)el.disabled=false;return;
   }
