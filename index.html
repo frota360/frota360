@@ -870,8 +870,8 @@ body:not(.canViewInspections) :is(.metric-card.inspection,[data-screen="inspecti
       <div><label>Veículo *</label><select id="rVehicle" onchange="refVehicleChanged()"><option value="">Selecione...</option></select></div>
       <div><label>Unidade</label><input id="rUnit" disabled></div>
       <div><label for="rFuelDay">Data do abastecimento *</label><input id="rFuelDay" type="date" required></div>
-      <div><label>Motorista</label><input id="rDriver" placeholder="Nome do motorista"></div>
-      <div><label>Matrícula</label><input id="rEmployee" placeholder="Matrícula"></div>
+      <div><label for="rEmployee">Matrícula</label><input id="rEmployee" autocomplete="off" placeholder="Digite a matrícula"></div>
+      <div><label for="rDriver">Nome do motorista</label><input id="rDriver" autocomplete="off" placeholder="Nome do motorista"></div>
       <div><label>Graduação / Cargo</label><input id="rJob" placeholder="Cargo ou graduação"></div>
       <div><label>Hodômetro / KM *</label><input id="rOdometer" type="number" min="0" step="1" placeholder="0"></div>
       <div><label>Valor do litro (R$) *</label><input id="rPrice" inputmode="decimal" placeholder="Ex.: 6,19" oninput="calcRefTotal()"></div>
@@ -1751,9 +1751,54 @@ function refVehicleChanged(){
 function toggleRefuelingForm(show){
  if(show&&!f360CanWriteOperation())return alert("Seu perfil não pode registrar abastecimentos.");
  refuelingFormCard.classList.toggle('hidden',!show);
- if(show){rFuelDay.value=fuelDay();rVehicle.value='';rUnit.value='';rDriver.value='';rEmployee.value='';rJob.value='';rOdometer.value='';rPrice.value='';rLiters.value='';rTotal.value=money(0);rBalance.value='';rNotes.value='';refuelingMsg.textContent='';clearTicket();}
+ if(show){rFuelDay.value=fuelDay();rVehicle.value='';rUnit.value='';rDriver.value='';rEmployee.value='';rJob.value='';rOdometer.value='';rPrice.value='';rLiters.value='';rTotal.value=money(0);rBalance.value='';rNotes.value='';refuelingMsg.textContent='';clearTicket();bindFuelDriver(rEmployee,rDriver);}
 }
 // Single files retain the original path. Multiple files use a JSON array in the same text field.
+function bindFuelDriver(code,driver){
+ const cid=currentCompany.id,uid=currentUser.id;
+ const key=v=>String(v??'').trim().replace(/[.\s-]/g,'').toUpperCase();
+ const hint=document.createElement('small');
+ hint.className='fuelDriverHint muted';hint.setAttribute('role','status');
+ driver.parentElement.querySelector('.fuelDriverHint')?.remove();
+ driver.after(hint);
+ let revision=0,timer,last=key(code.value),auto=!!last;
+ const valid=()=>hint.isConnected&&currentCompany?.id===cid&&currentUser?.id===uid&&!driver.disabled&&!driver.closest('[inert]');
+ driver.oninput=()=>{revision++;auto=false;hint.textContent=''};
+ code.oninput=()=>{
+  const token=++revision,k=key(code.value);
+  clearTimeout(timer);
+  if(auto&&last!==k)driver.value='';
+  last=k;auto=true;hint.textContent='';
+  if(!k)return;
+  hint.textContent='Consultando matrícula…';
+  timer=setTimeout(async()=>{
+   if(!valid()||revision!==token)return;
+   let name='',conflict=false;
+   try{
+    const members=await SB.from('company_members').select('user_id,employee_code').eq('company_id',cid).eq('status','active').not('employee_code','is',null);
+    const matches=(members.data||[]).filter(m=>key(m.employee_code)===k);
+    conflict=matches.length>1;
+    if(matches.length===1&&valid()&&revision===token){
+     const profile=await SB.from('profiles').select('full_name').eq('id',matches[0].user_id).maybeSingle();
+     name=profile.data?.full_name?.trim()||'';
+    }
+   }catch{}
+   if(!valid()||revision!==token||key(code.value)!==k)return;
+   let source='Nome do cadastro da empresa.';
+   if(!name&&!conflict){
+    const names=new Map();
+    for(const r of refuelingsCache){
+     const n=r.driver_name?.trim();
+     if(r.company_id===cid&&key(r.employee_code)===k&&n)names.set(n.toUpperCase(),n);
+    }
+    conflict=names.size>1;
+    if(names.size===1){name=names.values().next().value;source='Nome do histórico de abastecimentos. Confira antes de salvar.'}
+   }
+   if(name)driver.value=name;
+   hint.textContent=name?source:conflict?'Matrícula com nomes diferentes. Informe o nome.':'Matrícula não localizada. Informe o nome.';
+  },220);
+ };
+}
 function fuelDay(value=new Date()){
  const d=new Date(value);
  if(!Number.isFinite(d.getTime()))return '';
@@ -1887,7 +1932,7 @@ function editFuel(id){
  dateInput.style.cssText='width:100%;box-sizing:border-box;padding:9px;border:1px solid #b9cad7;border-radius:7px';
  dateLabel.append(dateInput);box.append(dateLabel);
  const fields={}, initial={};
- for(const [key,label] of Object.entries({driver_name:'Motorista',employee_code:'Matrícula',job_title:'Cargo / graduação',odometer:'Hodômetro (km)',price_per_liter:'Valor do litro (R$)',liters:'Quantidade (L)',account_balance:'Saldo (R$)',notes:'Observações'})){
+ for(const [key,label] of Object.entries({employee_code:'Matrícula',driver_name:'Nome do motorista',job_title:'Cargo / graduação',odometer:'Hodômetro (km)',price_per_liter:'Valor do litro (R$)',liters:'Quantidade (L)',account_balance:'Saldo (R$)',notes:'Observações'})){
   const wrap=document.createElement('label'), el=document.createElement(key==='notes'?'textarea':'input');
   const numeric=['odometer','price_per_liter','liters','account_balance'].includes(key);
   wrap.textContent=label;
@@ -1896,6 +1941,7 @@ function editFuel(id){
   el.value=numeric?String(r[key]??'').replace('.',','):r[key]??'';
   initial[key]=el.value; fields[key]=el;wrap.append(el);box.append(wrap);
  }
+ bindFuelDriver(fields.employee_code,fields.driver_name);
  const value=k=>fields[k].value.trim(), changed=k=>fields[k].value!==initial[k];
  const num=k=>/^-?\d+([.,]\d+)?$/.test(value(k))?Number(value(k).replace(',','.')):NaN;
  function total(){
