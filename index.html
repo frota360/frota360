@@ -869,6 +869,7 @@ body:not(.canViewInspections) :is(.metric-card.inspection,[data-screen="inspecti
     <div class="form-grid">
       <div><label>Veículo *</label><select id="rVehicle" onchange="refVehicleChanged()"><option value="">Selecione...</option></select></div>
       <div><label>Unidade</label><input id="rUnit" disabled></div>
+      <div><label for="rFuelDay">Data do abastecimento *</label><input id="rFuelDay" type="date" required></div>
       <div><label>Motorista</label><input id="rDriver" placeholder="Nome do motorista"></div>
       <div><label>Matrícula</label><input id="rEmployee" placeholder="Matrícula"></div>
       <div><label>Graduação / Cargo</label><input id="rJob" placeholder="Cargo ou graduação"></div>
@@ -1750,9 +1751,20 @@ function refVehicleChanged(){
 function toggleRefuelingForm(show){
  if(show&&!f360CanWriteOperation())return alert("Seu perfil não pode registrar abastecimentos.");
  refuelingFormCard.classList.toggle('hidden',!show);
- if(show){rVehicle.value='';rUnit.value='';rDriver.value='';rEmployee.value='';rJob.value='';rOdometer.value='';rPrice.value='';rLiters.value='';rTotal.value=money(0);rBalance.value='';rNotes.value='';refuelingMsg.textContent='';clearTicket();}
+ if(show){rFuelDay.value=fuelDay();rVehicle.value='';rUnit.value='';rDriver.value='';rEmployee.value='';rJob.value='';rOdometer.value='';rPrice.value='';rLiters.value='';rTotal.value=money(0);rBalance.value='';rNotes.value='';refuelingMsg.textContent='';clearTicket();}
 }
 // Single files retain the original path. Multiple files use a JSON array in the same text field.
+function fuelDay(value=new Date()){
+ const d=new Date(value);
+ if(!Number.isFinite(d.getTime()))return '';
+ return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+}
+function fuelTimestamp(day,original=new Date()){
+ const d=new Date(original),[year,month,date]=day.split('-').map(Number);
+ d.setFullYear(year,month-1,date);
+ if(!day||fuelDay(d)!==day)return null;
+ return d.toISOString();
+}
 function attachmentPaths(raw){
  if(!raw)return [];
  if(!raw.startsWith('['))return [raw];
@@ -1817,7 +1829,7 @@ function clearTicket(){
 }
 function filteredRefuelings(){
  const q=(refSearch.value||'').trim().toLowerCase(),vf=refVehicleFilter.value||'',df=refDateFrom.value||'',dt=refDateTo.value||'';
- return refuelingsCache.filter(r=>{const hay=`${refVehicleLabel(r.vehicle_id)} ${r.driver_name||''} ${r.employee_code||''} ${r.job_title||''}`.toLowerCase();const d=String(r.created_at||'').slice(0,10);return(!q||hay.includes(q))&&(!vf||r.vehicle_id===vf)&&(!df||d>=df)&&(!dt||d<=dt)});
+ return refuelingsCache.filter(r=>{const hay=`${refVehicleLabel(r.vehicle_id)} ${r.driver_name||''} ${r.employee_code||''} ${r.job_title||''}`.toLowerCase();const d=fuelDay(r.created_at);return(!q||hay.includes(q))&&(!vf||r.vehicle_id===vf)&&(!df||d>=df)&&(!dt||d<=dt)});
 }
 function clearRefuelingPeriod(){
  refDateFrom.value="";
@@ -1869,6 +1881,11 @@ function editFuel(id){
   });
  }
  dialog.addEventListener('close',()=>picker.clear());
+ const dateLabel=document.createElement('label'),dateInput=document.createElement('input');
+ dateLabel.textContent='Data do abastecimento *';
+ dateInput.type='date';dateInput.required=true;dateInput.value=fuelDay(r.created_at);
+ dateInput.style.cssText='width:100%;box-sizing:border-box;padding:9px;border:1px solid #b9cad7;border-radius:7px';
+ dateLabel.append(dateInput);box.append(dateLabel);
  const fields={}, initial={};
  for(const [key,label] of Object.entries({driver_name:'Motorista',employee_code:'Matrícula',job_title:'Cargo / graduação',odometer:'Hodômetro (km)',price_per_liter:'Valor do litro (R$)',liters:'Quantidade (L)',account_balance:'Saldo (R$)',notes:'Observações'})){
   const wrap=document.createElement('label'), el=document.createElement(key==='notes'?'textarea':'input');
@@ -1894,6 +1911,10 @@ function editFuel(id){
   if(save.disabled)return;
   if(!canEditFuel()||currentCompany.id!==cid||currentUser.id!==uid)return dialog.close();
   const patch={};
+  if(dateInput.value!==fuelDay(r.created_at)){
+   patch.created_at=fuelTimestamp(dateInput.value,r.created_at);
+   if(!patch.created_at)return msg.textContent='Informe uma data de abastecimento válida.';
+  }
   for(const k of ['driver_name','employee_code','job_title','notes'])if(changed(k))patch[k]=value(k)||null;
   if(changed('odometer')){
    if(!Number.isSafeInteger(num('odometer'))||num('odometer')<0)return msg.textContent='Informe a quilometragem em números inteiros positivos ou zero.';
@@ -1948,6 +1969,8 @@ function renderRefuelings(){
 }
 async function saveRefueling(){
  if(!f360CanWriteOperation())return setMsg(refuelingMsg,"Seu perfil não pode registrar abastecimentos.");
+ const fuelAt=fuelTimestamp(rFuelDay.value);
+ if(!fuelAt)return setMsg(refuelingMsg,'Informe a data do abastecimento.');
  const v=vehiclesCache.find(x=>x.id===rVehicle.value),od=Number(rOdometer.value||0),price=parseBRNumber(rPrice.value),liters=parseBRNumber(rLiters.value),total=price*liters,balance=parseBRNumber(rBalance.value);
  if(!v)return setMsg(refuelingMsg,'Selecione o veículo.');
  if(!Number.isFinite(od)||od<0)return setMsg(refuelingMsg,'Informe um hodômetro válido.');
@@ -1958,7 +1981,7 @@ async function saveRefueling(){
  let uploaded=[];
  refuelingFormCard.inert=true;
  try{
- const payload={company_id:currentCompany.id,unit_id:v.unit_id||null,vehicle_id:v.id,user_id:currentUser.id,driver_name:rDriver.value.trim()||null,employee_code:rEmployee.value.trim()||null,job_title:rJob.value.trim()||null,odometer:od,price_per_liter:price,total_amount:Number(total.toFixed(2)),account_balance:rBalance.value.trim()?balance:null,ticket_path:null,notes:rNotes.value.trim()||null};
+ const payload={created_at:fuelAt,company_id:currentCompany.id,unit_id:v.unit_id||null,vehicle_id:v.id,user_id:currentUser.id,driver_name:rDriver.value.trim()||null,employee_code:rEmployee.value.trim()||null,job_title:rJob.value.trim()||null,odometer:od,price_per_liter:price,total_amount:Number(total.toFixed(2)),account_balance:rBalance.value.trim()?balance:null,ticket_path:null,notes:rNotes.value.trim()||null};
  uploaded=await sendTickets([...fuelPicker.files],cid);
  if(currentCompany?.id!==cid||currentUser?.id!==payload.user_id)throw Error('Sessão alterada.');
  payload.ticket_path=packAttachments(uploaded);
@@ -2543,7 +2566,7 @@ async function loadR85(){
  r85Unit.innerHTML='<option value="">Todas as unidades</option>'+r85.units.map(u=>`<option value="${u.id}">${escapeHtml(u.name)}</option>`).join("");
  renderR85();
 }
-function r85Filter(x,dateField="created_at"){const vid=document.getElementById("r85Vehicle").value,uid=document.getElementById("r85Unit").value,a=document.getElementById("r85Start").value,b=document.getElementById("r85End").value;const d=(x[dateField]||"").slice(0,10);return(!vid||x.vehicle_id===vid)&&(!uid||x.unit_id===uid)&&(!a||d>=a)&&(!b||d<=b)}
+function r85Filter(x,dateField="created_at"){const vid=document.getElementById("r85Vehicle").value,uid=document.getElementById("r85Unit").value,a=document.getElementById("r85Start").value,b=document.getElementById("r85End").value;const d=dateField==="created_at"&&"price_per_liter" in x?fuelDay(x.created_at):(x[dateField]||"").slice(0,10);return(!vid||x.vehicle_id===vid)&&(!uid||x.unit_id===uid)&&(!a||d>=a)&&(!b||d<=b)}
 function renderR85(){
  const vs=r85.vehicles.filter(v=>(!r85Vehicle.value||v.id===r85Vehicle.value)&&(!r85Unit.value||v.unit_id===r85Unit.value));
  const ins=r85.inspections.filter(x=>r85Filter(x)),refs=r85.refuelings.filter(x=>r85Filter(x)),mnt=r85.maintenance.filter(x=>r85Filter(x)),jrn=r85.journeys.filter(x=>r85Filter(x,"started_at"));
@@ -3405,7 +3428,7 @@ window.addEventListener("load",()=>{if(currentUser?.id)v88Init()});
 <script src="/pix-payments.js"></script>
 <script src="/financeiro-matriz.js"></script>
 <script src="/relatorio-financeiro-matriz.js"></script>
-<script src="/relatorios-por-aba.js?v=anexos2"></script>
+<script src="/relatorios-por-aba.js?v=data-abast1"></script>
 <script src="/jornadas-menu.js?v=anexos2"></script>
 <script src="/auditoria.js"></script>
 </body></html>

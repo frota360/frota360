@@ -104,7 +104,7 @@ function matchesCurrentFilter(screen,rows,lookups){
  if(screen==='refuelings'){
   let a=search('refSearch',x=>[label(x.vehicle_id),x.driver_name,x.employee_code,x.job_title].join(' '));
   const v=fieldValue('refVehicleFilter'),from=fieldValue('refDateFrom'),to=fieldValue('refDateTo');
-  return a.filter(x=>(!v||x.vehicle_id===v)&&(!from||String(x.created_at).slice(0,10)>=from)&&(!to||String(x.created_at).slice(0,10)<=to));
+  return a.filter(x=>(!v||x.vehicle_id===v)&&(!from||fuelDay(x.created_at)>=from)&&(!to||fuelDay(x.created_at)<=to));
  }
  if(screen==='journeys'){
   const vehicle=fieldValue('f360jVehicleFilter'),status=fieldValue('f360jStatus'),q=str(fieldValue('f360jSearch'));
@@ -151,7 +151,7 @@ async function collect(ctx,p){
  // No relatório consolidado, respeita os filtros de veículo, unidade e datas já existentes.
  if(ctx.screen==='reports'&&!ctx.vehicleId){
   const vid=fieldValue('r85Vehicle'),uid=fieldValue('r85Unit'),start=fieldValue('r85Start'),end=fieldValue('r85End');
-  const match=(x,k)=>{const timestamp=k==='journeys'?x.started_at:x.created_at;const d=String(timestamp||'').slice(0,10);return(!vid||x.vehicle_id===vid)&&(!uid||x.unit_id===uid)&&(!start||d>=start)&&(!end||d<=end)};
+  const match=(x,k)=>{const timestamp=k==='journeys'?x.started_at:x.created_at;const d=k==='refuelings'?fuelDay(timestamp):String(timestamp||'').slice(0,10);return(!vid||x.vehicle_id===vid)&&(!uid||x.unit_id===uid)&&(!start||d>=start)&&(!end||d<=end)};
   for(const k of ['inspections','refuelings','maintenance','journeys'])data[k]=data[k].filter(x=>match(x,k));
   data.vehicles=data.vehicles.filter(v=>(!vid||v.id===vid)&&(!uid||v.unit_id===uid));
   const ids=new Set(data.inspections.map(x=>x.id));data.photos=data.photos.filter(x=>ids.has(x.inspection_id));
