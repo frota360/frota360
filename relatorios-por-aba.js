@@ -260,7 +260,14 @@ async function attachmentSections(type,d,ctx,rows,vehicle){
  }
  return parts;
 }
-function printableHtml(title,p,company,content,notice='',singleFuel=false){
+function generalVehicleLabel(vehicles){
+ if(vehicles.length>1)return vehicles.length+' veículos';
+ if(!vehicles.length)return '';
+ const v=vehicles[0],asset=String(v.asset_code??'').trim();
+ if(asset)return 'Patrimônio '+asset;
+ return [v.prefix,v.plate].filter(Boolean).join(' • ')||'Patrimônio não informado';
+}
+function printableHtml(title,p,company,content,notice='',singleFuel=false,vehicleLabel=''){
  const generated=dateTime(new Date());
  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(title)} — Frota360</title><style>
  @page{size:A4 portrait;margin:9mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#1f2937;margin:0;padding:0;font-size:10px;line-height:1.45}
@@ -304,7 +311,10 @@ function printableHtml(title,p,company,content,notice='',singleFuel=false){
  .photo-card img{height:143mm;max-height:143mm;object-fit:contain}
  .foot{padding-top:5px}
  `:''}
- </style></head><body><div class="printbar"><span class="hint">Relatório preparado. Na impressão, selecione <b>Salvar como PDF</b>.</span><div><button onclick="window.print()">Imprimir / Salvar PDF</button> <button onclick="window.close()">Fechar</button></div></div><div class="top"><div><div class="brand">Frota360</div><div class="subtitle">${esc(title)}</div></div><div class="meta"><b>${esc(company)}</b><br>Emitido em ${esc(generated)}<br>Relatório V8.9.1.10</div></div><div class="period">Filtro de data e hora: ${esc(p.label)}</div>${notice?`<p class="note">${esc(notice)}</p>`:''}${content}<div class="foot">Frota360 • Documento gerado com os registros disponíveis à empresa autenticada • ${esc(generated)}</div></body></html>`;
+ .top>div{min-width:0;overflow-wrap:anywhere}
+ .subtitle.withVehicle{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;font-size:12pt}
+ .vehicleLabel{border-left:2px solid #0d3c59;padding-left:10px;font-size:16pt;font-weight:800;color:#0b314d;line-height:1.15}
+ </style></head><body><div class="printbar"><span class="hint">Relatório preparado. Na impressão, selecione <b>Salvar como PDF</b>.</span><div><button onclick="window.print()">Imprimir / Salvar PDF</button> <button onclick="window.close()">Fechar</button></div></div><div class="top"><div><div class="brand">Frota360</div><div class="subtitle${vehicleLabel?' withVehicle':''}">${esc(title)}${vehicleLabel?`<strong class="vehicleLabel">${esc(vehicleLabel)}</strong>`:''}</div></div><div class="meta"><b>${esc(company)}</b><br>Emitido em ${esc(generated)}<br>Relatório V8.9.1.10</div></div><div class="period">Filtro de data e hora: ${esc(p.label)}</div>${notice?`<p class="note">${esc(notice)}</p>`:''}${content}<div class="foot">Frota360 • Documento gerado com os registros disponíveis à empresa autenticada • ${esc(generated)}</div></body></html>`;
 }
 function writeWindow(win,html){win.document.open();win.document.write(html);win.document.close();}
 function readyToPrint(win){
@@ -351,11 +361,12 @@ async function generate(admin=false){
  const btn=byId('f360rGenerate');working=true;if(btn)btn.disabled=true;message('Consultando registros e preparando o PDF...');
  try{
   const startCompany=currentCompany.id,startUser=currentUser.id;
-  let singleFuel=false,content='',title=admin?'Administração de empresas':activeTitle(ctx),notice='';
+  let vehicleLabel='',singleFuel=false,content='',title=admin?'Administração de empresas':activeTitle(ctx),notice='';
   if(admin){content=await adminReport(p);notice='Empresas representam a situação atual; o período filtra as cobranças por data/hora de emissão.'}
   else if(ctx.financial){content=await matrixReport(p);notice='O período filtra as cobranças pela data/hora de emissão.'}
   else{
    const {type,data}=await collect(ctx,p);
+   if(type==='reports')vehicleLabel=generalVehicleLabel(data.vehicles);
    const result=sectionsFor(ctx,p,type,data);
    singleFuel=type==='refuelings' && result.attachmentRows.refuelings.length===1;
    content=result.sections.join('');
@@ -371,7 +382,7 @@ async function generate(admin=false){
    if(String(currentMembership?.role||'')==='operator'&&['reports','dashboard'].includes(type))notice+=' Perfil Operador: relatório operacional sem dados de manutenção.';
   }
   if(currentCompany?.id!==startCompany||currentUser?.id!==startUser)throw Error('A empresa ou sessão foi alterada durante a geração. Tente novamente.');
-  writeWindow(win,printableHtml(title,p,admin?'Administração da plataforma':currentCompany.name||'Empresa',content,notice,singleFuel));
+  writeWindow(win,printableHtml(title,p,admin?'Administração da plataforma':currentCompany.name||'Empresa',content,notice,singleFuel,vehicleLabel));
   message('Relatório preparado. Na janela aberta, escolha “Salvar como PDF”.');readyToPrint(win);
  }catch(e){console.error('Relatório por aba',e);message('Não foi possível gerar o relatório: '+(e?.message||e),true);if(!win.closed){writeWindow(win,`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><body style="font:15px Arial;padding:28px"><h2>Não foi possível gerar o relatório</h2><p>${esc(e?.message||e)}</p><button onclick="window.close()">Fechar</button></body></html>`);}}
  finally{working=false;if(btn)btn.disabled=false}
