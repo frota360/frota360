@@ -14,7 +14,7 @@ const brl=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL
 const dateTime=v=>{if(!v)return '—';const d=new Date(v);return Number.isNaN(d.getTime())?String(v):d.toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})};
 const onlyDate=v=>v?String(v).slice(0,10).split('-').reverse().join('/'):'—';
 const str=v=>String(v||'').trim().toLowerCase();
-const screenName={dashboard:'Dashboard',vehicles:'Veículos',journeys:'Jornadas 360°',inspections:'Vistorias',refuelings:'Abastecimentos',maintenance:'Manutenções',users:'Usuários',units:'Unidades',reports:'Relatório geral',billing:'Meu plano e pagamentos'};
+const screenName={incidents:'Sinistros',dashboard:'Dashboard',vehicles:'Veículos',journeys:'Jornadas 360°',inspections:'Vistorias',refuelings:'Abastecimentos',maintenance:'Manutenções',users:'Usuários',units:'Unidades',reports:'Relatório geral',billing:'Meu plano e pagamentos'};
 const vTabNames={overview:'Visão geral',inspections:'Vistorias',refuelings:'Abastecimentos',maintenance:'Manutenções',journeys:'Jornadas',documents:'Documentos',costs:'Custos',history:'Histórico'};
 let working=false;
 function message(s,isError=false){const el=byId('f360rMsg');if(el){el.textContent=s;el.classList.toggle('error',isError)}}
@@ -48,6 +48,14 @@ async function fetchRows(table,field,p,opts={}){
  if(!cid)throw Error('Selecione uma empresa antes de gerar o relatório.');
  for(let offset=0;offset<MAX_RECORDS;offset+=PAGE_SIZE){
   let q=SB.from(table).select('*').eq('company_id',cid);
+  if(table==='inspections'){
+   if(opts.incidents){
+    q=q.eq('checklist->>record_type','sinistro');
+    if(f360OperatorRole())q=q.eq('user_id',currentUser.id);
+    if(p.from)q=q.gte('checklist->>occurred_at',p.from);
+    if(p.to)q=q.lte('checklist->>occurred_at',p.to);
+   }else q=q.is('checklist->>record_type',null);
+  }
   if(opts.vehicleId)q=q.eq('vehicle_id',opts.vehicleId);
   if(field&&opts.period!==false){if(p.from)q=q.gte(field,p.from);if(p.to)q=q.lte(field,p.to)}
   q=q.order(field||'created_at',{ascending:false}).range(offset,offset+PAGE_SIZE-1);
@@ -133,6 +141,10 @@ async function collect(ctx,p){
  const isOperator=String(currentMembership?.role||'')==='operator';
  const wants={inspections:f360CanOpenScreen('inspections')&&['inspections','consolidated','dashboard','reports'].includes(type),refuelings:['refuelings','consolidated','dashboard','reports'].includes(type),maintenance:!isOperator&&['maintenance','consolidated','dashboard','reports'].includes(type),journeys:['journeys','consolidated','dashboard','reports'].includes(type)};
  const jobs=[];
+ if(type==='incidents'){
+  if(!f360CanOpenScreen('incidents'))throw Error('Sem acesso aos sinistros.');
+  jobs.push(fetchRows('inspections','created_at',p,{period:false,incidents:true}).then(a=>data.incidents=a));
+ }
  if(wants.inspections)jobs.push(fetchRows('inspections','created_at',p,{vehicleId:ctx.vehicleId}).then(a=>data.inspections=a));
  if(wants.refuelings)jobs.push(fetchRows('refuelings','created_at',p,{vehicleId:ctx.vehicleId}).then(a=>data.refuelings=a));
  if(wants.maintenance)jobs.push(fetchRows('maintenance_records','created_at',p,{vehicleId:ctx.vehicleId}).then(a=>data.maintenance=a));
@@ -195,6 +207,9 @@ function sectionsFor(ctx,p,type,d){
  if(['journeys','consolidated','dashboard','reports'].includes(type)){
   sections.push(section('Jornadas 360°',summary([['Jornadas iniciadas',num(jRows.length)],['Encerradas',num(jRows.filter(x=>x.ended_at).length)]])+rowTable(['Início','Fim','Veículo','Equipe','Responsável / CMT','Destino / área','KM inicial','KM final','KM rodado','Observações'],jRows.map(x=>[dateTime(x.started_at),dateTime(x.ended_at),vehicle(x.vehicle_id),x.team_name,x.commander_name,x.operation_area,num(x.initial_odometer),x.final_odometer==null?'—':num(x.final_odometer),x.final_odometer==null?'—':num(Number(x.final_odometer)-Number(x.initial_odometer)),[x.opening_notes,x.closing_notes].filter(Boolean).join(' / ')]))));
  }
+ if(type==='incidents'){
+  sections.push(section('Sinistros',rowTable(['Data e hora','Viatura','Matrícula','Militar','Relato'],d.incidents.map(x=>[dateTime(x.checklist.occurred_at),vmap.has(x.vehicle_id)?vehicle(x.vehicle_id):x.checklist.vehicle,x.checklist.employee_code,x.checklist.military_name,x.notes]))));
+ }
  const attachmentRows={inspections:iRows,refuelings:rRows,maintenance:mRows,vehicles:filteredVehicles};
  return {sections,attachmentRows,vehicle};
 }
@@ -213,6 +228,17 @@ async function withConcurrency(items,task,limit=6){
 async function attachmentSections(type,d,ctx,rows,vehicle){
  if(!byId('f360rAttachments')?.checked)return [];
  const parts=[];
+ if(type==='incidents'){
+  for(const x of d.incidents){
+   const paths=attachmentPaths(x.checklist.photos);
+   if(!paths.length)continue;
+   const cards=await withConcurrency(paths,async(path,i)=>{
+    const url=await signed('inspection-photos',path);
+    return url?imageCard(url,'Foto '+(i+1),x.checklist.military_name):'<p>Foto indisponível</p>';
+   });
+   parts.push(section('Sinistro • '+x.checklist.vehicle+' • '+dateTime(x.checklist.occurred_at),'<div class="photo-grid">'+cards.join('')+'</div>'));
+  }
+ }
  const photos=d.photos.filter(x=>new Set(rows.inspections.map(z=>z.id)).has(x.inspection_id));
  if(photos.length){
   const byIns=new Map(rows.inspections.map(x=>[x.id,x]));
@@ -379,6 +405,7 @@ async function generate(admin=false){
    }
    content+=extra.join('');
    notice=['vehicles','users','units'].includes(type)?'Nestes cadastros, o filtro de data/hora considera a data de criação do registro. Os status apresentados são os atuais.':type==='maintenance'?'O filtro de data/hora considera a data de registro da manutenção (não a data agendada ou de conclusão).':type==='journeys'?'O filtro de data/hora considera o início da jornada.':type==='billing'?'O filtro de data/hora considera a emissão da cobrança.':'O filtro de data/hora considera o registro de cada evento; para jornadas, o início.';
+   if(type==='incidents')notice='Período referente à data e hora do sinistro.';
    if(String(currentMembership?.role||'')==='operator'&&['reports','dashboard'].includes(type))notice+=' Perfil Operador: relatório operacional sem dados de manutenção.';
   }
   if(currentCompany?.id!==startCompany||currentUser?.id!==startUser)throw Error('A empresa ou sessão foi alterada durante a geração. Tente novamente.');

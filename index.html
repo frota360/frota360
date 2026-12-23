@@ -505,7 +505,8 @@ body:not(.canViewInspections) :is(.metric-card.inspection,[data-screen="inspecti
 <button class="active" data-screen="dashboard" onclick="go('dashboard',this)">Dashboard</button>
 <button data-screen="vehicles" onclick="go('vehicles',this)">Veículos</button>
 <button data-screen="journeys" onclick="go('journeys',this)">Jornadas 360°</button>
-<button data-screen="inspections" onclick="go('inspections',this)">Vistorias</button>
+<button data-screen="incidents" onclick="go('incidents',this)">Sinistros</button>
+<button data-screen="inspections"  onclick="go('inspections',this)">Vistorias</button>
 <button data-screen="refuelings" onclick="go('refuelings',this)">Abastecimentos</button>
 <button data-screen="maintenance" onclick="go('maintenance',this)">Manutenções</button>
 <button data-screen="users" onclick="go('users',this)">Usuários</button>
@@ -902,6 +903,35 @@ body:not(.canViewInspections) :is(.metric-card.inspection,[data-screen="inspecti
   <div id="refuelingsEmpty" class="empty hidden">Nenhum abastecimento encontrado.</div>
   <div id="refuelingDetail" class="inspection-detail hidden"></div>
 </section>
+<section class="screen" id="incidents" aria-label="Sinistros">
+ <div class="f360j-head">
+  <div><h2>Sinistros</h2><p>Consulte as ocorrências e registre os fatos da viatura.</p></div>
+  <button type="button" class="btn primary" id="incidentNew" disabled>+ Novo sinistro</button>
+ </div>
+ <form id="incidentForm" class="form-card hidden">
+  <h3>Novo sinistro</h3>
+  <div class="form-grid">
+   <div><label for="incidentVehicle">Viatura *</label><select id="incidentVehicle" required style="width:100%;min-height:42px"></select></div>
+   <div><label for="incidentWhen">Data e hora do sinistro *</label><input id="incidentWhen" type="datetime-local" required></div>
+   <div><label for="incidentCode">Matrícula *</label><input id="incidentCode" required autocomplete="off" placeholder="Ex.: 117388-0"></div>
+   <div><label for="incidentName">Nome do militar *</label><input id="incidentName" required autocomplete="off" placeholder="Preenchido pela matrícula"></div>
+   <div class="full" style="grid-column:1/-1"><label for="incidentStory">Observações · Relato do sinistro *</label><textarea id="incidentStory" rows="5" required placeholder="Informe o local, descreva o que aconteceu e os danos observados."></textarea></div>
+  </div>
+  <div class="ticket-area" id="incidentFiles">
+   <h3>Fotos do sinistro</h3>
+   <p class="muted">Tire uma foto por vez ou selecione várias imagens da galeria.</p>
+   <div class="ticket-actions">
+    <label class="ticket-btn">Tirar foto<input type="file" accept="image/*" capture="environment"></label>
+    <label class="ticket-btn">Anexar fotos<input type="file" accept="image/*" multiple></label>
+   </div>
+   <div class="ticketPreviews"></div>
+  </div>
+  <p role="status" id="incidentStatus"></p>
+  <div class="row-actions"><button class="btn primary" type="submit">Salvar sinistro</button><button type="button" id="incidentCancel" class="mini">Cancelar</button></div>
+ </form>
+ <div id="incidentMessage" role="status" style="margin:14px 0"></div>
+ <div id="incidentHistory" class="f360j-list"></div>
+</section>
 <section id="journeys" class="screen" aria-label="Jornadas 360 graus">
   <div class="f360j-head">
     <div><h2>Jornadas 360°</h2><p>Inicie, acompanhe e encerre jornadas dos veículos da empresa ativa.</p></div>
@@ -1237,6 +1267,7 @@ async function createCompany(){
 }
 function f360OperatorRole(){return String(currentMembership?.role||"")==="operator";}
 function f360CanOpenScreen(name){
+ if(name==="incidents")return f360CanWriteOperation();
  if(name==="inspections")return !!currentCompany?.id&&currentMembership?.company_id===currentCompany.id&&currentMembership.status==="active"&&["owner","admin"].includes(currentMembership.role);
  if(!f360OperatorRole())return true;
  return ["dashboard","vehicles","journeys","refuelings","reports"].includes(name);
@@ -1245,7 +1276,7 @@ function f360ApplyRoleNavigation(){
  document.body.classList.toggle("canViewInspections",!!f360CanOpenScreen("inspections"));
  const restricted=f360OperatorRole();
  document.querySelectorAll(".nav button[data-screen]").forEach(btn=>{
-  if(btn.dataset.screen!=="audit")btn.classList.toggle("hidden",(restricted||btn.dataset.screen==="inspections")&&!f360CanOpenScreen(btn.dataset.screen));
+  if(btn.dataset.screen!=="audit")btn.classList.toggle("hidden",(restricted||["incidents","inspections"].includes(btn.dataset.screen))&&!f360CanOpenScreen(btn.dataset.screen));
  });
  // O administrador da plataforma permanece controlado pelo módulo próprio.
  if(restricted){
@@ -1275,6 +1306,7 @@ function go(name,btn){
  if(name==="units")loadUnits();
  if(name==="vehicles")loadVehicles();
  if(name==="journeys")f360jLoad();
+ if(name==="incidents")incidentModule.load();
  if(name==="inspections")loadInspections();
  if(name==="refuelings")loadRefuelings();
  if(name==="maintenance")loadM931();
@@ -1294,7 +1326,7 @@ async function renderDashboard(){
      .eq("company_id",cid),
 
    SB.from("inspections")
-     .select("id",{count:"exact",head:true})
+     .select("id",{count:"exact",head:true}).is("checklist->>record_type",null)
      .eq("company_id",cid),
 
    SB.from("refuelings")
@@ -1632,7 +1664,7 @@ async function openVehicle360(id){
  const sb=document.getElementById("v360StatusBadge"); sb.textContent=v.status==="active"?"Disponível":statusLabel(v.status); sb.className="v360-badge "+(v.status==="active"?"ok":"");
  const cid=currentCompany.id;
  const [ir,rr,mr]=await Promise.all([
-   !f360CanOpenScreen("inspections")?{data:[]}:SB.from("inspections").select("*").eq("company_id",cid).eq("vehicle_id",id).order("created_at",{ascending:false}),
+   !f360CanOpenScreen("inspections")?{data:[]}:SB.from("inspections").select("*").is("checklist->>record_type",null).eq("company_id",cid).eq("vehicle_id",id).order("created_at",{ascending:false}),
    SB.from("refuelings").select("*").eq("company_id",cid).eq("vehicle_id",id).order("created_at",{ascending:false}),
    SB.from("maintenance_records").select("*").eq("company_id",cid).eq("vehicle_id",id).order("created_at",{ascending:false})
  ]);
@@ -1754,7 +1786,7 @@ function toggleRefuelingForm(show){
  if(show){rFuelDay.value=fuelDay();rVehicle.value='';rUnit.value='';rDriver.value='';rEmployee.value='';rJob.value='';rOdometer.value='';rPrice.value='';rLiters.value='';rTotal.value=money(0);rBalance.value='';rNotes.value='';refuelingMsg.textContent='';clearTicket();bindFuelDriver(rEmployee,rDriver);}
 }
 // Single files retain the original path. Multiple files use a JSON array in the same text field.
-function bindFuelDriver(code,driver){
+function bindFuelDriver(code,driver,registrationOnly=false){
  const cid=currentCompany.id,uid=currentUser.id;
  const key=v=>String(v??'').trim().replace(/[.\s-]/g,'').toUpperCase();
  const hint=document.createElement('small');
@@ -1797,7 +1829,7 @@ function bindFuelDriver(code,driver){
    }catch{}
    if(!valid()||revision!==token||key(code.value)!==k)return;
    let source='Nome do cadastro da empresa.';
-   if(!name&&!conflict){
+   if(!registrationOnly&&!name&&!conflict){
     const names=new Map();
     for(const r of refuelingsCache){
      const n=r.driver_name?.trim();
@@ -2114,7 +2146,7 @@ async function loadInspections(){if(!f360CanOpenScreen("inspections"))return;
 
  const [ir,vr,ur]=await Promise.all([
    SB.from("inspections")
-     .select("id,company_id,unit_id,vehicle_id,user_id,odometer,fuel_level,checklist,notes,created_at")
+     .select("id,company_id,unit_id,vehicle_id,user_id,odometer,fuel_level,checklist,notes,created_at").is("checklist->>record_type",null)
      .eq("company_id",cid)
      .order("created_at",{ascending:false})
      .limit(500),
@@ -2610,7 +2642,7 @@ async function loadR85(){
  const qs=await Promise.all([
   SB.from("vehicles").select("*").eq("company_id",cid),
   SB.from("units").select("*").eq("company_id",cid),
-  !f360CanOpenScreen("inspections")?{data:[]}:SB.from("inspections").select("*").eq("company_id",cid).order("created_at",{ascending:false}),
+  !f360CanOpenScreen("inspections")?{data:[]}:SB.from("inspections").select("*").is("checklist->>record_type",null).eq("company_id",cid).order("created_at",{ascending:false}),
   !f360CanOpenScreen("inspections")?{data:[]}:SB.from("inspection_photos").select("*").eq("company_id",cid),
   SB.from("refuelings").select("*").eq("company_id",cid).order("created_at",{ascending:false}),
   SB.from("maintenance_records").select("*").eq("company_id",cid).order("created_at",{ascending:false}),
@@ -3013,7 +3045,7 @@ async function v87JourneyForm(id){
 }
 function v87OpenForm(){return v87JourneyForm()}
 function v87CloseForm(id){return v87JourneyForm(id)}
-async function v87Report(id){const j=vehicle360Data.journeys.find(x=>x.id===id);if(!j)return;if(!f360CanOpenScreen("inspections"))return f360jPrintData(j,[vehicle360Data.v.asset_code,vehicle360Data.v.plate].filter(Boolean).join(' • '));const end=j.ended_at||new Date().toISOString(),start=j.started_at;const [a,b,c]=await Promise.all([SB.from("inspections").select("*").eq("vehicle_id",j.vehicle_id).gte("created_at",start).lte("created_at",end).order("created_at"),SB.from("refuelings").select("*").eq("vehicle_id",j.vehicle_id).gte("created_at",start).lte("created_at",end).order("created_at"),SB.from("maintenance_records").select("*").eq("vehicle_id",j.vehicle_id).gte("created_at",start).lte("created_at",end).order("created_at")]);const old=vehicle360Data;vehicle360Data={...old,inspections:a.data||[],refuelings:b.data||[],maintenance:c.data||[]};await v864VehicleReport();vehicle360Data=old}
+async function v87Report(id){const j=vehicle360Data.journeys.find(x=>x.id===id);if(!j)return;if(!f360CanOpenScreen("inspections"))return f360jPrintData(j,[vehicle360Data.v.asset_code,vehicle360Data.v.plate].filter(Boolean).join(' • '));const end=j.ended_at||new Date().toISOString(),start=j.started_at;const [a,b,c]=await Promise.all([SB.from("inspections").select("*").is("checklist->>record_type",null).eq("vehicle_id",j.vehicle_id).gte("created_at",start).lte("created_at",end).order("created_at"),SB.from("refuelings").select("*").eq("vehicle_id",j.vehicle_id).gte("created_at",start).lte("created_at",end).order("created_at"),SB.from("maintenance_records").select("*").eq("vehicle_id",j.vehicle_id).gte("created_at",start).lte("created_at",end).order("created_at")]);const old=vehicle360Data;vehicle360Data={...old,inspections:a.data||[],refuelings:b.data||[],maintenance:c.data||[]};await v864VehicleReport();vehicle360Data=old}
 </script><script id="v871js">
 function v871BackVehicles(){try{closeVehicle360()}catch(e){};try{showScreen("vehicles")}catch(e){};window.scrollTo(0,0)}
 function v871AddBack(){if(document.getElementById("v871Back"))return;const title=[...document.querySelectorAll("h1,h2")].find(x=>(x.textContent||"").includes("VTR")||(x.textContent||"").includes("Veículo"));const host=title?.parentElement;if(host){const b=document.createElement("button");b.id="v871Back";b.className="v871-back";b.textContent="← Voltar para Veículos";b.onclick=v871BackVehicles;host.insertBefore(b,host.firstChild)}}
@@ -3486,7 +3518,107 @@ window.addEventListener("load",()=>{if(currentUser?.id)v88Init()});
 <script src="/pix-payments.js"></script>
 <script src="/financeiro-matriz.js"></script>
 <script src="/relatorio-financeiro-matriz.js"></script>
-<script src="/relatorios-por-aba.js?v=data-abast1"></script>
+<script>
+const incidentModule=(()=>{
+ const el=id=>document.getElementById('incident'+id);
+ const form=el('Form'),picker=ticketPicker(el('Files')),history=el('History');
+ let session='',vehicles=[],generation=0,saving=false;
+ const active=()=>currentCompany?.id+':'+currentUser?.id;
+ const permitted=()=>!!currentCompany?.id&&currentMembership?.company_id===currentCompany.id&&currentMembership.status==='active'&&f360CanWriteOperation();
+ const label=v=>[v.asset_code,v.prefix,v.plate,v.make,v.model].filter(Boolean).join(' • ')||'Viatura sem identificação';
+ function reset(){
+  form.reset();picker.clear();form.classList.add('hidden');el('Status').textContent='';
+  el('New').hidden=false;
+ }
+ el('Cancel').onclick=reset;
+ el('New').onclick=()=>{
+  if(!permitted()||session!==active()||saving)return;
+  reset();el('New').hidden=true;
+  const now=new Date();
+  el('When').value=fuelDay(now)+'T'+now.toTimeString().slice(0,5);
+  bindFuelDriver(el('Code'),el('Name'),true);
+  form.classList.remove('hidden');el('Vehicle').focus();
+ };
+ function render(row){
+  const c=row.checklist,v=vehicles.find(x=>x.id===row.vehicle_id);
+  const card=document.createElement('article');card.className='f360j-card';
+  const paths=attachmentPaths(c.photos);
+  card.innerHTML=`<div class="f360j-card-top"><div><strong>${escapeHtml(v?label(v):c.vehicle)}</strong><small>${escapeHtml(new Date(c.occurred_at).toLocaleString('pt-BR'))}</small></div><span class="f360j-pill">${paths.length} foto(s)</span></div>
+  <p>${escapeHtml(c.employee_code)} · ${escapeHtml(c.military_name)}</p>
+  <div style="white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(row.notes)}</div>`;
+  if(paths.length){
+   const btn=document.createElement('button'),photos=document.createElement('div');
+   btn.className='mini';btn.style.marginTop='12px';btn.textContent='Ver fotos';photos.hidden=true;
+   btn.onclick=async()=>{
+    if(!photos.hidden){photos.hidden=true;btn.textContent='Ver fotos';return}
+    if(session!==active())return;
+    btn.disabled=true;btn.textContent='Carregando…';
+    try{photos.innerHTML=await attachmentImages('inspection-photos',c.photos);photos.hidden=false;btn.textContent='Ocultar fotos'}
+    finally{btn.disabled=false}
+   };
+   card.append(btn,photos);
+  }
+  history.append(card);
+ }
+ async function load(saved=false){
+  const run=++generation,cid=currentCompany?.id,identity=active();
+  if(session!==identity){reset();vehicles=[];session=identity}
+  history.replaceChildren();el('New').disabled=true;
+  if(!permitted()){el('Message').textContent='Acesso indisponível.';return}
+  const prefix=saved?'Sinistro registrado. ':'';
+  el('Message').textContent=prefix+'Carregando…';
+  try{
+   let records=SB.from('inspections').select('id,vehicle_id,created_at,checklist,notes').eq('company_id',cid).eq('checklist->>record_type','sinistro');
+   if(f360OperatorRole())records=records.eq('user_id',currentUser.id);
+   const [vr,rr]=await Promise.all([
+    SB.from('vehicles').select('id,unit_id,company_id,asset_code,prefix,plate,make,model,status,current_odometer').eq('company_id',cid).order('asset_code'),
+    records.order('created_at',{ascending:false}).limit(500)
+   ]);
+   if(run!==generation||identity!==active())return;
+   if(vr.error)throw vr.error;
+   vehicles=vr.data||[];
+   if(form.classList.contains('hidden')){
+    el('Vehicle').replaceChildren(new Option('Selecione a viatura',''));
+    for(const v of vehicles)if(v.status!=='archived')el('Vehicle').add(new Option(label(v),v.id));
+   }
+   el('New').disabled=false;
+   if(rr.error)throw rr.error;
+   el('Message').textContent=prefix+(rr.data.length?(f360OperatorRole()?'Meus registros':'Últimos registros'):'Nenhum sinistro registrado.');
+   rr.data.forEach(render);
+  }catch(e){if(run===generation&&identity===active())el('Message').textContent=prefix+'Falha ao carregar sinistros. '+e.message}
+ }
+ form.onsubmit=async e=>{
+  e.preventDefault();
+  if(saving||!permitted()||session!==active())return;
+  const cid=currentCompany.id,uid=currentUser.id,v=vehicles.find(v=>v.id===el('Vehicle').value&&v.company_id===cid&&v.status!=='archived');
+  const name=el('Name').value.trim(),code=el('Code').value.trim(),notes=el('Story').value.trim(),when=new Date(el('When').value);
+  const status=el('Status');
+  if(!v||!name||!code||!notes||isNaN(when))return status.textContent='Confira a viatura, data, matrícula, nome e relato.';
+  const id=crypto.randomUUID();
+  let paths=[],writing=false;
+  saving=true;form.inert=true;status.textContent='Salvando sinistro e fotos…';
+  try{
+   paths=await uploadAttachments([...picker.files],'inspection-photos',cid+'/inspections/'+id);
+   if(!permitted()||currentCompany.id!==cid||currentUser.id!==uid)throw Error('Sessão alterada.');
+   writing=true;
+   const result=await SB.from('inspections').insert({id,company_id:cid,user_id:uid,vehicle_id:v.id,unit_id:v.unit_id||null,
+    odometer:v.current_odometer||0,fuel_level:null,notes,
+    checklist:{record_type:'sinistro',occurred_at:when.toISOString(),employee_code:code,military_name:name,vehicle:label(v),photos:packAttachments(paths)}
+   }).select('id').single();
+   if(result.error||!result.data?.id){
+    if(result.error?.code&&result.status>=400&&result.status<500&&!result.error.code.startsWith('PGRST'))writing=false;
+    throw result.error||Error('Sem confirmação do servidor.');
+   }
+   if(active()===cid+':'+uid){reset();await load(true)}
+  }catch(err){
+   if(paths.length&&!writing)await SB.storage.from('inspection-photos').remove(paths).catch(()=>{});
+   status.textContent=(writing?'Confira o histórico antes de tentar novamente. ':'Não foi possível salvar. ')+err.message;
+  }finally{saving=false;form.inert=false}
+ };
+ return {load};
+})();
+</script>
+<script src="/relatorios-por-aba.js?v=sinistros1"></script>
 <script src="/jornadas-menu.js?v=anexos2"></script>
 <script src="/auditoria.js"></script>
 </body></html>
